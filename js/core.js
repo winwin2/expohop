@@ -1,0 +1,194 @@
+// State, data loading and shared renderers.
+import { $, esc, fmt, short, clamp, safeUrl, store, toast, PT, BODY, ptChip, boothChip, DEFAULTS, installment } from './util.js';
+import { buildGraph } from './route.js';
+import { mapSVG, panZoom } from './map2d.js';
+
+export const S = {
+  data: null, brands: {}, models: [], byId: {}, mapBooths: [], extras: [], boothOf: {},
+  fav: new Set(store.get('fav', [])), cmp: store.get('cmp', []), opts: { ...DEFAULTS, ...store.get('opts', {}) },
+  vsel: {}, focusBrand: null, planPreset: null
+};
+export const saveFav = () => store.set('fav', [...S.fav]);
+export const saveCmp = () => { store.set('cmp', S.cmp); const c = $('#cmpCount'); if (c) c.textContent = S.cmp.length || ''; };
+export const saveOpts = () => store.set('opts', S.opts);
+
+export async function loadData(onProgress) {
+  const res = await fetch('data/cars.json');
+  if (!res.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ (' + res.status + ')');
+  let text;
+  if (res.body && res.body.getReader) {
+    const rd = res.body.getReader(), parts = []; let got = 0;
+    for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(got); }
+    text = new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  } else text = await res.text();
+  const d = JSON.parse(text);
+  S.data = d;
+  d.brands.forEach(b => S.brands[b.id] = b);
+  S.models = d.models.filter(m => S.brands[m.brandId]);
+  S.models.forEach(m => S.byId[m.id] = m);
+  // one map block per physical booth (some brands share one)
+  const byRect = new Map();
+  for (const b of d.brands) {
+    const k = b.rect.join(',');
+    if (!byRect.has(k)) byRect.set(k, { id: b.id, label: b.name, short: b.short, booth: b.booth, hall: b.hall, rect: b.rect, kind: 'car', brands: [] });
+    const g = byRect.get(k); g.brands.push(b.id); if (g.brands.length > 1) { g.label = g.brands.map(x => S.brands[x].name).join(' · '); g.short = g.brands.map(x => S.brands[x].short).join('·'); }
+    S.boothOf[b.id] = g.id;
+  }
+  S.mapBooths = [...byRect.values()];
+  S.extras = d.extras || [];
+  buildGraph([...S.mapBooths, ...S.extras], d.entrances);
+  S.cmp = S.cmp.filter(c => S.byId[c.m] && S.byId[c.m].variants[c.v]); saveCmp();
+  return d;
+}
+
+// ---------- helpers ----------
+export const brandOf = m => S.brands[m.brandId];
+export const vPrice = v => v.net ?? v.priceList;
+export function defaultVariant(m) {
+  if (S.vsel[m.id] != null && m.variants[S.vsel[m.id]]) return S.vsel[m.id];
+  let bi = 0, bp = Infinity; m.variants.forEach((v, i) => { const p = vPrice(v) ?? Infinity; if (p < bp) { bp = p; bi = i; } });
+  return bi;
+}
+export const hasPrice = m => m.priceMin != null;
+export function promoShort(m) {
+  const v = m.variants.find(x => x.promoText) || null;
+  const t = v?.promoText || m.promo?.text; if (!t) return '';
+  return t.length > 110 ? t.slice(0, 108) + '…' : t;
+}
+const SIL = {
+  pickup: 'M8 58h10l6-14h22l8-12h20l8 12h10v14h8v6h-8a9 9 0 0 1-18 0H46a9 9 0 0 1-18 0H8z',
+  suv: 'M8 58v-12l10-14h44l14 14h8v12h-8a9 9 0 0 1-18 0H40a9 9 0 0 1-18 0z',
+  sedan: 'M6 58v-8l14-4 12-12h28l14 12 14 3v9h-8a9 9 0 0 1-18 0H38a9 9 0 0 1-18 0z',
+  van: 'M8 58V30l8-10h56l8 10v28h-8a9 9 0 0 1-18 0H40a9 9 0 0 1-18 0z'
+};
+export function placeholder(m) {
+  const k = m.bodyType === 'pickup' || m.bodyType === 'truck' ? 'pickup' : ['suv', 'ppv'].includes(m.bodyType) ? 'suv' : ['van', 'mpv'].includes(m.bodyType) ? 'van' : 'sedan';
+  return `<svg viewBox="0 0 92 70" style="width:100%;height:100%;padding:12%"><path d="${SIL[k]}" fill="var(--line)"/></svg>`;
+}
+export function imgTag(m, i = 0, big = false) {
+  const im = m.images[i]; if (!im) return placeholder(m);
+  return `<img src="${esc(big ? im.f : im.t)}" alt="${esc(m.name)}" loading="lazy" decoding="async">`;
+}
+const ICON = {
+  heart: '<svg class="heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  cmp: '<svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 9h5v11h-5z"/></svg>'
+};
+export function priceBlock(m) {
+  if (!hasPrice(m)) return `<div class="pr"><span class="muted">${m.status === 'concept' ? 'รถต้นแบบ ไม่มีราคาขาย' : 'ยังไม่ประกาศราคา'}</span></div>`;
+  if (m.maxDisc > 0 && m.netMin < m.priceMin) return `<div class="pr"><span class="now price">${fmt(m.netMin)}</span><span class="was price">${fmt(m.priceMin)}</span><span class="small muted">บาท · เริ่มต้นในงาน</span></div>`;
+  return `<div class="pr"><span class="list price">${fmt(m.priceMin)}</span><span class="small muted">บาท${m.priceMax > m.priceMin ? ' · ถึง ' + short(m.priceMax) : ''}</span></div>`;
+}
+export function card(m) {
+  const b = brandOf(m), v = m.variants[defaultVariant(m)];
+  const seats = v?.specs?.seats; const p = promoShort(m);
+  return `<article class="card fade">
+  <a class="ph" href="#car-${esc(m.id)}" tabindex="-1" aria-hidden="true">${imgTag(m)}</a>
+  ${m.maxDisc > 0 ? `<span class="badge">ลด ${short(m.maxDisc)}</span>` : ''}${m.newAtShow ? '<span class="badge new">ใหม่ในงาน</span>' : ''}
+  <div class="acts"><button class="ib" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}" aria-label="บันทึก ${esc(m.name)}">${ICON.heart}</button><button class="ib" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}" aria-label="เพิ่มเข้าเทียบ ${esc(m.name)}">${ICON.cmp}</button></div>
+  <div class="bd">
+    <div class="meta"><b>${esc(b.name)}</b>${boothChip(b)}</div>
+    <a class="nm" href="#car-${esc(m.id)}">${esc(m.name)}</a>
+    <div class="meta">${m.pts.map(ptChip).join('')}<span>${esc(BODY[m.bodyType] || m.bodyType)}${seats ? ' · ' + seats + ' ที่นั่ง' : ''}</span>${m.freeIns ? `<span>· ประกันฟรี ${m.freeIns} ปี</span>` : ''}</div>
+    ${p ? `<div class="promo">${esc(p)}</div>` : ''}
+    ${priceBlock(m)}
+    ${hasPrice(m) ? `<div class="small muted">ผ่อนประมาณ <span class="num">${fmt(installment(m.netMin, S.opts.down, S.opts.loanYears, S.opts.rate))}</span> บ./เดือน (ดาวน์ ${S.opts.down}% ${S.opts.loanYears} ปี)</div>` : ''}
+  </div></article>`;
+}
+export const ICONS = ICON;
+
+/** Toggle shortlist / compare from any card. Bound once on document. */
+export function bindCardActions(rerender) {
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-fav]'), c = e.target.closest('[data-cmp]'), bt = e.target.closest('[data-booth]');
+    if (f) {
+      e.preventDefault(); const id = f.dataset.fav;
+      S.fav.has(id) ? S.fav.delete(id) : S.fav.add(id); saveFav();
+      f.setAttribute('aria-pressed', S.fav.has(id)); toast(S.fav.has(id) ? 'บันทึกแล้ว ใช้ในแผนเดินงานได้' : 'เอาออกจากรายการที่บันทึก');
+    }
+    if (c) {
+      e.preventDefault(); const id = c.dataset.cmp, m = S.byId[id];
+      const i = S.cmp.findIndex(x => x.m === id);
+      if (i >= 0) S.cmp.splice(i, 1);
+      else { if (S.cmp.length >= 4) { toast('เทียบได้สูงสุด 4 คัน'); return; } S.cmp.push({ m: id, v: defaultVariant(m) }); }
+      saveCmp(); c.setAttribute('aria-pressed', i < 0); toast(i < 0 ? `เพิ่ม ${m.name} เข้าเทียบแล้ว (${S.cmp.length}/4)` : 'เอาออกจากการเทียบ');
+    }
+    if (bt) { S.focusBrand = bt.dataset.booth; }
+  });
+}
+
+/** Map widget with 2D/3D toggle. Returns {update(o)}. */
+export function mountMap(host, o) {
+  host.innerHTML = `<div class="fig" style="min-height:${o.height || 380}px"><div class="maptools"><button data-m="2d" aria-pressed="true">2D</button><button data-m="3d" aria-pressed="false">3D</button><button data-m="reset" aria-label="รีเซ็ตมุมมอง">⟲</button></div><div class="mapbox" style="position:absolute;inset:0"></div></div>`;
+  const box = host.querySelector('.mapbox'); let mode = '2d', cur = o, pz = null, m3 = null;
+  const pick = id => { if (!host.querySelector('svg')?.dataset.dragged) o.onPick?.(id); };
+  const draw2d = () => {
+    box.innerHTML = mapSVG({ booths: S.mapBooths, extras: S.extras, entrances: S.data.entrances, ...cur });
+    const svg = box.querySelector('svg'); svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
+    pz = panZoom(svg);
+    svg.addEventListener('click', e => { const g = e.target.closest('[data-id]'); if (g) pick(g.dataset.id); });
+    svg.addEventListener('keydown', e => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.onPick?.(g.dataset.id); } });
+  };
+  const go = async m => {
+    mode = m; host.querySelectorAll('[data-m]').forEach(b => b.dataset.m !== 'reset' && b.setAttribute('aria-pressed', b.dataset.m === m));
+    m3?.destroy(); m3 = null; box.innerHTML = '';
+    if (m === '2d') return draw2d();
+    box.innerHTML = '<p class="empty" style="color:#fff">กำลังโหลดแผนที่ 3 มิติ…</p>';
+    try {
+      const { mount3D } = await import('./map3d.js'); box.innerHTML = '';
+      m3 = await mount3D(box, { booths: S.mapBooths, extras: S.extras, ...cur, onPick: id => o.onPick?.(id), autoSpin: o.autoSpin });
+    } catch (err) { console.warn(err); toast('เปิด 3D ไม่ได้บนอุปกรณ์นี้ ใช้แผนที่ 2D แทน'); go('2d'); }
+  };
+  host.querySelector('.maptools').addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m === 'reset') { mode === '2d' ? pz?.reset() : m3?.reset(); return; }
+    go(b.dataset.m);
+  });
+  go(o.mode || '2d');
+  return { update(n) { cur = { ...cur, ...n }; mode === '2d' ? draw2d() : m3?.update({ booths: S.mapBooths, extras: S.extras, ...cur }); }, destroy() { m3?.destroy(); } };
+}
+
+export const SPEC_ROWS = [
+  ['เครื่องยนต์ / มอเตอร์', [
+    ['engine', 'เครื่องยนต์/มอเตอร์'], ['displacementCc', 'ความจุ (ซีซี)', null, 'n'], ['powerHp', 'กำลังรวม (แรงม้า)', 'max', 'n'],
+    ['torqueNm', 'แรงบิด (นิวตันเมตร)', 'max', 'n'], ['transmission', 'เกียร์'], ['drive', 'ระบบขับเคลื่อน']]],
+  ['แบตเตอรี่ & ชาร์จ', [
+    ['batteryKwh', 'แบตเตอรี่ (kWh)', 'max', 'n'], ['rangeKm', 'ระยะทาง/ชาร์จ (กม.)', 'max', 'n', v => v.specs.rangeStd ? ' ' + v.specs.rangeStd : ''],
+    ['acChargeKw', 'ชาร์จ AC (kW)', 'max', 'n'], ['dcChargeKw', 'ชาร์จเร็ว DC (kW)', 'max', 'n'], ['dcChargeNote', 'เวลาชาร์จเร็ว'], ['v2l', 'จ่ายไฟออก V2L']]],
+  ['ความประหยัด & สมรรถนะ', [
+    ['fuelKmL', 'อัตราสิ้นเปลือง (กม./ลิตร)', 'max', 'n'], ['evKwh100km', 'ใช้ไฟ (kWh/100 กม.)', 'min', 'n'],
+    ['accel0100', '0–100 กม./ชม. (วินาที)', 'min', 'n'], ['topSpeedKmh', 'ความเร็วสูงสุด (กม./ชม.)', 'max', 'n']]],
+  ['ขนาด & พื้นที่', [
+    ['lengthMm', 'ยาว (มม.)', null, 'n'], ['widthMm', 'กว้าง (มม.)', null, 'n'], ['heightMm', 'สูง (มม.)', null, 'n'],
+    ['wheelbaseMm', 'ฐานล้อ (มม.)', 'max', 'n'], ['groundClearanceMm', 'ใต้ท้องสูง (มม.)', 'max', 'n'], ['curbWeightKg', 'น้ำหนักรถ (กก.)', null, 'n'],
+    ['seats', 'ที่นั่ง', 'max', 'n'], ['trunkL', 'ที่เก็บของท้าย (ลิตร)', 'max', 'n'], ['fuelTankL', 'ถังน้ำมัน (ลิตร)', null, 'n'], ['wheelsIn', 'ล้อ (นิ้ว)', null, 'n']]],
+  ['ความปลอดภัย & เทคโนโลยี', [
+    ['airbags', 'ถุงลมนิรภัย (ใบ)', 'max', 'n'], ['adas', 'ระบบช่วยขับ', 'maxlen'], ['ncap', 'ผลทดสอบการชน'],
+    ['screenInch', 'จอกลาง (นิ้ว)', 'max', 'n'], ['sunroof', 'ซันรูฟ/หลังคากระจก']]]
+];
+export function specVal(v, key) {
+  const x = v.specs?.[key];
+  if (x == null || x === '') return null;
+  if (key === 'adas') return Array.isArray(x) && x.length ? x : null;
+  return x;
+}
+export function specText(v, row, ADAS) {
+  const [key, , , , suffix] = row, x = specVal(v, key);
+  if (x == null) return '–';
+  if (key === 'adas') return x.map(a => ADAS[a] || a).join(', ');
+  if (typeof x === 'boolean') return x ? 'มี' : 'ไม่มี';
+  if (typeof x === 'number') return (Number.isInteger(x) ? fmt(x) : x.toLocaleString('en-US', { maximumFractionDigits: 1 })) + (suffix ? suffix(v) : '');
+  return String(x);
+}
+export { PT };
+
+export const budgetFromSlider = v => Math.round(300000 * Math.pow(40, v / 100) / 10000) * 10000;
+export const sliderFromBudget = b => clamp(Math.log(b / 300000) / Math.log(40) * 100, 0, 100);
+
+export function warrantyHTML(w) {
+  if (!w) return '<p class="muted">ยังไม่มีข้อมูลการรับประกัน</p>';
+  const bar = (y, life, label) => y || life ? `<div class="small">${label}: <b>${life ? 'ตลอดอายุการใช้งาน' : y + ' ปี'}</b></div><div class="wbar"><i style="width:${life ? 100 : Math.min(100, y / 10 * 100)}%"></i></div>` : '';
+  return `${bar(w.vehicleYears, false, 'ตัวรถ')}${bar(w.batteryYears, w.batteryLifetime, 'แบตเตอรี่')}
+  <dl class="kv">${[['ตัวรถ', w.vehicle], ['แบตเตอรี่', w.battery], ['แบตไฮบริด', w.hybridBattery], ['บริการฟรี', w.freeService], ['ช่วยเหลือฉุกเฉิน', w.roadside]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  ${w.notes ? `<p class="small muted" style="margin-top:8px">${esc(w.notes)}</p>` : ''}${w.source ? `<a class="small" href="${esc(safeUrl(w.source))}" target="_blank" rel="noopener">ที่มา</a>` : ''}`;
+}
+
