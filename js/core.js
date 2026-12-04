@@ -8,6 +8,9 @@ export const S = {
   fav: new Set(store.get('fav', [])), cmp: store.get('cmp', []), opts: { ...DEFAULTS, ...store.get('opts', {}) },
   vsel: {}, focusBrand: null, planPreset: null
 };
+export const BANDS = [['b1', 'ไม่เกิน 5 แสน', 0, 500000], ['b2', '5–8 แสน', 500000, 800000], ['b3', '8 แสน–1.2 ล้าน', 800000, 1200000], ['b4', '1.2–2 ล้าน', 1200000, 2000000], ['b5', '2–4 ล้าน', 2000000, 4000000], ['b6', '4 ล้านขึ้นไป', 4000000, Infinity]];
+export const F0 = { q: '', band: '', body: [], pts: [], brand: '', seats: 0, promo: false, sort: 'price' };
+S.f = { ...F0 }; S.fLimit = 48;
 export const saveFav = () => store.set('fav', [...S.fav]);
 export const saveCmp = () => { store.set('cmp', S.cmp); const c = $('#cmpCount'); if (c) c.textContent = S.cmp.length || ''; };
 export const saveOpts = () => store.set('opts', S.opts);
@@ -79,18 +82,26 @@ export function priceBlock(m) {
   if (m.maxDisc > 0 && m.netMin < m.priceMin) return `<div class="pr"><span class="now price">${fmt(m.netMin)}</span><span class="was price">${fmt(m.priceMin)}</span></div>`;
   return `<div class="pr"><span class="list price">${fmt(m.priceMin)}</span>${m.priceMax > m.priceMin ? `<span class="sub">ถึง ${short(m.priceMax)}</span>` : ''}</div>`;
 }
-export function card(m) {
-  const b = brandOf(m), v = m.variants[defaultVariant(m)], seats = v?.specs?.seats;
-  const sub = [hasPrice(m) ? `ผ่อน ~${fmt(installment(m.netMin, S.opts.down, S.opts.loanYears, S.opts.rate))}/เดือน` : '', m.freeIns ? `ประกันฟรี ${m.freeIns} ปี` : ''].filter(Boolean).join(' · ');
-  return `<article class="card fade">
+export function card(m, range) {
+  const b = brandOf(m);
+  let vs = m.variants.filter(v => vPrice(v)), inRange = false;
+  if (Array.isArray(range)) { const r = vs.filter(v => vPrice(v) > range[0] && vPrice(v) <= range[1]); if (r.length) { vs = r; inRange = true; } }
+  const best = vs.length ? vs.reduce((a, v) => vPrice(v) < vPrice(a) ? v : a) : null;
+  const seats = (best || m.variants[0])?.specs?.seats, p = best ? vPrice(best) : null;
+  const off = best && best.net && best.priceList && best.net < best.priceList;
+  const pre = inRange ? 'ในงบนี้เริ่ม' : vs.length > 1 ? 'เริ่ม' : '';
+  const price = !best ? `<div class="pr"><span class="sub">${m.status === 'concept' ? 'รถต้นแบบ ไม่มีราคาขาย' : 'ยังไม่ประกาศราคา'}</span></div>`
+    : `<div class="pr">${pre ? `<span class="sub">${pre}</span>` : ''}<span class="${off ? 'now' : 'list'} price">${fmt(p)}</span>${off ? `<span class="was price">${fmt(best.priceList)}</span>` : ''}<span class="sub">บาท</span></div>`;
+  const sub = [best ? `ผ่อนประมาณ ${fmt(installment(p, S.opts.down, S.opts.loanYears, S.opts.rate))} บาท/เดือน` : '', m.freeIns ? `ประกันฟรี ${m.freeIns} ปี` : ''].filter(Boolean).join(' · ');
+  return `<article class="card">
   <a class="ph" href="#car-${esc(m.id)}" tabindex="-1" aria-hidden="true">${imgTag(m)}</a>
   <div class="tags">${m.maxDisc > 0 ? `<span class="tag">ลด ${short(m.maxDisc)}</span>` : ''}${m.newAtShow ? '<span class="tag k">ใหม่ในงาน</span>' : ''}</div>
-  <div class="acts"><button class="ib" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}" aria-label="บันทึก ${esc(m.name)}">${ICON.heart}</button><button class="ib" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}" aria-label="เพิ่มเข้าเทียบ ${esc(m.name)}">${ICON.cmp}</button></div>
+  <div class="acts"><button class="ib" type="button" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}" aria-label="บันทึก ${esc(m.name)}" title="บันทึกไว้ดูในงาน">${ICON.heart}</button><button class="ib" type="button" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}" aria-label="เพิ่มเข้าเทียบ ${esc(m.name)}" title="เพิ่มเข้าเทียบ">${ICON.cmp}</button></div>
   <div class="bd">
     <div class="meta"><span class="bn">${esc(b.name)}</span>${boothChip(b)}</div>
     <a class="nm" href="#car-${esc(m.id)}">${esc(m.name)}</a>
     <div class="meta">${m.pts.map(ptChip).join('')}<span>${esc(BODY[m.bodyType] || m.bodyType)}${seats ? ' · ' + seats + ' ที่นั่ง' : ''}</span></div>
-    ${priceBlock(m)}
+    ${price}
     ${sub ? `<div class="sub">${sub}</div>` : ''}
   </div></article>`;
 }
@@ -109,7 +120,7 @@ export function bindCardActions(rerender) {
       e.preventDefault(); const id = c.dataset.cmp, m = S.byId[id];
       const i = S.cmp.findIndex(x => x.m === id);
       if (i >= 0) S.cmp.splice(i, 1);
-      else { if (S.cmp.length >= 4) { toast('เทียบได้สูงสุด 4 คัน'); return; } S.cmp.push({ m: id, v: defaultVariant(m) }); }
+      else { if (!m.variants.length) { toast('รุ่นนี้ยังไม่มีรุ่นย่อยให้เทียบ'); return; } if (S.cmp.length >= 4) { toast('เทียบได้สูงสุด 4 คัน เอาคันอื่นออกก่อน'); return; } S.cmp.push({ m: id, v: defaultVariant(m) }); }
       saveCmp(); c.setAttribute('aria-pressed', i < 0); toast(i < 0 ? `เพิ่ม ${m.name} เข้าเทียบแล้ว (${S.cmp.length}/4)` : 'เอาออกจากการเทียบ');
     }
     if (bt) { S.focusBrand = bt.dataset.booth; }
@@ -118,7 +129,7 @@ export function bindCardActions(rerender) {
 
 /** Map widget with 2D/3D toggle. Returns {update(o)}. */
 export function mountMap(host, o) {
-  host.innerHTML = `<div class="fig" style="min-height:${o.height || 380}px"><div class="maptools"><button data-m="2d" aria-pressed="true">2D</button><button data-m="3d" aria-pressed="false">3D</button><button data-m="reset" aria-label="รีเซ็ตมุมมอง">⟲</button></div><div class="mapbox" style="position:absolute;inset:0"></div></div>`;
+  host.innerHTML = `<div class="fig" style="min-height:${o.height || 380}px"><div class="maptools"><button data-m="l" aria-label="เลื่อนแผนที่ไปทางซ้าย">‹</button><button data-m="r" aria-label="เลื่อนแผนที่ไปทางขวา">›</button><button data-m="2d" aria-pressed="true">2D</button><button data-m="3d" aria-pressed="false">3D</button><button data-m="reset" aria-label="รีเซ็ตมุมมอง">⟲</button></div><div class="mapbox" style="position:absolute;inset:0"></div></div>`;
   const box = host.querySelector('.mapbox'); let mode = '2d', cur = o, pz = null, m3 = null;
   const pick = id => { if (!host.querySelector('svg')?.dataset.dragged) o.onPick?.(id); };
   const draw2d = () => {
@@ -136,7 +147,7 @@ export function mountMap(host, o) {
     svg.addEventListener('keydown', e => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.onPick?.(g.dataset.id); } });
   };
   const go = async m => {
-    mode = m; host.querySelectorAll('[data-m]').forEach(b => b.dataset.m !== 'reset' && b.setAttribute('aria-pressed', b.dataset.m === m));
+    mode = m; host.querySelectorAll('[data-m="2d"],[data-m="3d"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
     m3?.destroy(); m3 = null; box.innerHTML = '';
     if (m === '2d') return draw2d();
     box.innerHTML = '<p class="empty" style="color:#fff">กำลังโหลดแผนที่ 3 มิติ…</p>';
@@ -148,6 +159,7 @@ export function mountMap(host, o) {
   host.querySelector('.maptools').addEventListener('click', e => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     if (b.dataset.m === 'reset') { mode === '2d' ? pz?.reset() : m3?.reset(); return; }
+    if (b.dataset.m === 'l' || b.dataset.m === 'r') { if (mode === '2d') pz?.pan(b.dataset.m === 'l' ? -0.6 : 0.6); return; }
     go(b.dataset.m);
   });
   go(o.mode || '2d');

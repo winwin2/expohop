@@ -1,6 +1,6 @@
 // Offline support for the show floor (weak signal in the halls). Not used inside sandboxed previews.
-const V = 'expohop-v1796411641';
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(['./', 'index.html', 'css/site.css', 'js/app.js', 'js/core.js', 'js/util.js', 'js/route.js', 'js/map2d.js', 'js/more.js', 'data/cars.json', 'icon.svg']))); self.skipWaiting(); });
+const V = 'expohop-v1796412785';
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(['./', 'index.html', 'css/site.css', 'js/main.js', 'js/core.js', 'js/util.js', 'js/route.js', 'js/map2d.js', 'js/more.js', 'data/cars.json', 'icon.svg']))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

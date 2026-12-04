@@ -40,9 +40,9 @@ export async function mount3D(el, opts) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x334477, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-800, 1600, 1200); scene.add(sun);
   // floor + lobby
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2473, 6, 700), new THREE.MeshLambertMaterial({ color: 0x17171b }));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(2473, 6, 700), new THREE.MeshLambertMaterial({ color: 0xdad9d3 }));
   floor.position.set(...(() => { const [x, z] = W(62 + 2473 / 2, 275 + 350); return [x, -3, z]; })()); scene.add(floor);
-  const lobby = new THREE.Mesh(new THREE.BoxGeometry(2473, 4, 60), new THREE.MeshLambertMaterial({ color: 0x2c2c33 }));
+  const lobby = new THREE.Mesh(new THREE.BoxGeometry(2473, 4, 60), new THREE.MeshLambertMaterial({ color: 0xc6c5bf }));
   lobby.position.set(W(1298, 0)[0], -2, W(0, 1005)[1]); scene.add(lobby);
   for (const [x0, x1, h] of [[62, 880, 1], [880, 1660, 2], [1660, 2535, 3]]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 30, 14), new THREE.MeshLambertMaterial({ color: HALL_C[h] }));

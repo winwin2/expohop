@@ -17,7 +17,7 @@ export function toast(msg) {
 export const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
 
 export const PT = {
-  ICE: 'เบนซิน', DIESEL: 'ดีเซล', HEV: 'ไฮบริด', MHEV: 'ไมลด์ไฮบริด', PHEV: 'ปลั๊กอินไฮบริด', EREV: 'EV ขยายระยะ', BEV: 'ไฟฟ้า 100%'
+  ICE: 'เบนซิน', DIESEL: 'ดีเซล', HEV: 'ไฮบริด', MHEV: 'ไมลด์ไฮบริด', PHEV: 'ปลั๊กอินไฮบริด', EREV: 'ไฟฟ้า+เครื่องปั่นไฟ', BEV: 'ไฟฟ้า'
 };
 export const PT_GROUP = { ICE: 'น้ำมัน', DIESEL: 'น้ำมัน', MHEV: 'ไฮบริด', HEV: 'ไฮบริด', PHEV: 'ปลั๊กอิน', EREV: 'ปลั๊กอิน', BEV: 'EV' };
 export const PT_COLOR = { ICE: '#8a8a92', DIESEL: '#b08968', HEV: '#12a394', MHEV: '#12a394', PHEV: '#8b6cf6', EREV: '#8b6cf6', BEV: '#2f7bff' };
@@ -29,7 +29,7 @@ export const ADAS = {
   AEB: 'เบรกฉุกเฉินอัตโนมัติ', ACC: 'ครูสคอนโทรลแปรผัน', LKA: 'ช่วยรักษาเลน', LCA: 'ช่วยเปลี่ยนเลน', BSM: 'เตือนจุดบอด',
   RCTA: 'เตือนรถตัดหลัง', '360CAM': 'กล้อง 360°', AUTOPARK: 'จอดอัตโนมัติ', HUD: 'Head-up display'
 };
-export const ptChip = p => `<span class="pt pt-${esc(p)}" title="${esc(PT[p] || p)}">${esc(PT_GROUP[p] === 'น้ำมัน' ? PT[p] : (p === 'BEV' ? 'EV' : p))}</span>`;
+export const ptChip = p => `<span class="pt pt-${esc(p)}">${esc(PT[p] || p)}</span>`;
 export const boothChip = b => b ? `<a class="booth h${esc(b.hall)}" href="#map" data-booth="${esc(b.brandId)}" title="Challenger ${esc(b.hall)}">${esc(b.booth)} · ฮอลล์ ${esc(b.hall)}</a>` : '';
 
 // ---------- costs (estimates, labelled as such in the UI) ----------

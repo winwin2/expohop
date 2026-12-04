@@ -18,20 +18,20 @@ export function mapSVG(o) {
   const tilt = !!o.tilt, hi = o.highlight || new Set(), stops = o.stops || {};
   const anim = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s = `<svg viewBox="${VB.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="แผนผังงาน Motor Expo 2026" font-family="Chakra Petch, sans-serif">`;
-  s += `<style>.bl{fill:#0b0b0c;font-weight:600;pointer-events:none}.sel .bl{fill:#e02a0e}.br{cursor:pointer}.br:hover rect.top{fill:#ffe9e4}</style>`;
+  s += `<style>.bl{fill:#0b0b0c;font-weight:600;pointer-events:none}.sel .bl{fill:#e02a0e}.br{cursor:pointer}.br:hover rect.bx{fill:#ffe9e4}</style>`;
   // hall bands and floor
   for (const [x0, x1, name, c] of HALLS) {
     s += `<rect x="${x0}" y="246" width="${x1 - x0}" height="24" fill="${c}" opacity=".9"/><text x="${x0 + 14}" y="262" font-size="17" fill="#0b0b0c" font-weight="700">${name}</text>`;
   }
-  s += `<rect x="62" y="275" width="2473" height="700" rx="8" fill="#17171b"/>`;
-  s += `<rect x="62" y="975" width="2473" height="30" fill="#2c2c33"/><text x="80" y="996" font-size="16" fill="#9a9aa3">ล็อบบี้ / ทางเดินหน้าฮอลล์</text>`;
+  s += `<rect x="62" y="275" width="2473" height="700" rx="8" fill="#e4e4df"/>`;
+  s += `<rect x="62" y="975" width="2473" height="30" fill="#d3d3cd"/><text x="80" y="996" font-size="16" fill="#55555b">ล็อบบี้ / ทางเดินหน้าฮอลล์</text>`;
   const all = [...(o.extras || []), ...o.booths];
   for (const b of all) {
     const [x, y, w, h] = b.rect, sel = hi.has(b.id) || stops[b.id];
     const top = b.kind === 'car' ? '#ffffff' : b.kind === 'service' ? '#ffe08a' : b.kind === 'used' ? '#cfcfd6' : '#dcdce0';
     s += `<g class="br${sel ? ' sel' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.label)} บูธ ${esc(b.booth)}">`;
     if (tilt) s += `<rect x="${x + 6}" y="${y + 12}" width="${w}" height="${h}" rx="3" fill="#000000" opacity=".55"/><rect x="${x}" y="${y + h - 3}" width="${w}" height="12" fill="${sel ? '#b3200a' : '#9a9aa3'}"/>`;
-    s += `<rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${top}"${sel ? ' stroke="#ff3d1f" stroke-width="7"' : ''}/>`;
+    s += `<rect class="bx" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${top}"${sel ? ' stroke="#ff3d1f" stroke-width="7"' : ' stroke="#b9b9b3" stroke-width="1.5"'}/>`;
     if (b.kind !== 'service' && w > 30) s += label(b, b.kind === 'car' ? 30 : 18);
     s += `</g>`;
   }
@@ -81,5 +81,5 @@ export function panZoom(svg) {
   const up = e => { pts.delete(e.pointerId); last = null; setTimeout(() => delete svg.dataset.dragged, 30); };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   let home = [...VB];
-  return { reset() { vb = [...home]; set(); }, zoom, view(x, y, w, h) { home = [x, y, w, h]; vb = [...home]; set(); } };
+  return { reset() { vb = [...home]; set(); }, zoom, pan(f) { vb[0] = Math.max(VB[0] - 60, Math.min(VB[0] + VB[2] - vb[2] + 60, vb[0] + vb[2] * f)); set(); }, view(x, y, w, h) { home = [x, y, w, h]; vb = [...home]; set(); } };
 }
