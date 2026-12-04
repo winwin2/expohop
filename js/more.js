@@ -1,11 +1,11 @@
 // Compare, route planner, map, deals, brands, quiz, info.
 import { $, $$, esc, fmt, baht, short, clamp, store, toast, safeUrl, PT, PT_GROUP, PT_COLOR, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, energyYear, installment, tco, DEFAULTS } from './util.js';
-import { S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
+import { fullName, S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
 import { planTour, PX_PER_M } from './route.js';
 const view = () => $('#view');
 const PTG = [['น้ำมัน', ['ICE', 'DIESEL']], ['ไฮบริด', ['HEV', 'MHEV']], ['ปลั๊กอิน', ['PHEV', 'EREV']], ['EV', ['BEV']]];
 const PTMAP = Object.fromEntries(PTG);
-const COLORS = ['#3a6df0', '#e5202e', '#12a394', '#e08a00'];
+const COLORS = ['#2f7bff', '#ff3d1f', '#12a394', '#ffb020'];
 
 // ================= COMPARE =================
 export function compare() {
@@ -24,7 +24,7 @@ export function compare() {
       const t = inp.value.trim().toLowerCase(); if (!t) { box.style.display = 'none'; return; }
       const list = S.models.filter(m => `${brandOf(m).name} ${m.name} ${m.nameTh || ''}`.toLowerCase().includes(t)).slice(0, 10);
       box.style.display = 'block';
-      box.innerHTML = list.map(m => `<a href="#compare" data-add="${esc(m.id)}">${m.images[0] ? `<img src="${esc(m.images[0].t)}" alt="">` : ''}<span>${esc(brandOf(m).name)} ${esc(m.name)}<br><span class="small muted">${m.netMin ? fmt(m.netMin) + ' บาท' : ''}</span></span></a>`).join('') || '<p class="muted small" style="padding:8px">ไม่พบ</p>';
+      box.innerHTML = list.map(m => `<a href="#compare" data-add="${esc(m.id)}">${m.images[0] ? `<img src="${esc(m.images[0].t)}" alt="">` : ''}<span>${esc(fullName(m))}<br><span class="small muted">${m.netMin ? fmt(m.netMin) + ' บาท' : ''}</span></span></a>`).join('') || '<p class="muted small" style="padding:8px">ไม่พบ</p>';
     });
     box?.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (!a) return; e.preventDefault(); add(a.dataset.add); });
     $('#cfav')?.addEventListener('click', () => { for (const id of S.fav) if (S.cmp.length < 4 && !S.cmp.some(c => c.m === id)) S.cmp.push({ m: id, v: defaultVariant(S.byId[id]) }); saveCmp(); render(); });
@@ -237,7 +237,7 @@ export function deals() {
     let list = rows.filter(({ m, v: x }) => (!st.f.includes('cash') || x.discount) && (!st.f.includes('ins') || x.freeIns) && (!st.f.includes('fin') || x.financeText) && (!st.f.includes('ev') || x.powertrain === 'BEV'));
     const pct = x => x.discount && x.priceList ? x.discount / x.priceList : 0;
     list.sort(st.k === 'disc' ? (a, b) => (b.v.discount || 0) - (a.v.discount || 0) : st.k === 'pct' ? (a, b) => pct(b.v) - pct(a.v) : (a, b) => (vPrice(a.v) ?? 1e12) - (vPrice(b.v) ?? 1e12));
-    $('#dt').innerHTML = `<thead><tr><th>รุ่น</th><th>บูธ</th><th class="n">ราคาปกติ</th><th class="n">ราคาในงาน</th><th class="n">ส่วนลด</th><th>โปร</th></tr></thead><tbody>${list.slice(0, limit).map(({ m, v: x }) => `<tr><td data-l="รุ่น"><a href="#car-${esc(m.id)}"><b>${esc(brandOf(m).name)} ${esc(m.name)}</b></a><br><span class="small muted">${esc(x.name)}</span> ${ptChip(x.powertrain)}</td><td data-l="บูธ">${boothChip(brandOf(m))}</td><td class="n" data-l="ราคาปกติ">${fmt(x.priceList)}</td><td class="n" data-l="ราคาในงาน"><b style="color:var(--red-ink)">${fmt(vPrice(x))}</b></td><td class="n" data-l="ส่วนลด">${x.discount ? fmt(x.discount) + `<br><span class="small muted">${(pct(x) * 100).toFixed(1)}%</span>` : '–'}</td><td class="small" data-l="โปร">${esc(x.promoText || '')}${x.freeIns ? ` <b>ประกันฟรี ${x.freeIns} ปี</b>` : ''}</td></tr>`).join('')}</tbody>`;
+    $('#dt').innerHTML = `<thead><tr><th>รุ่น</th><th>บูธ</th><th class="n">ราคาปกติ</th><th class="n">ราคาในงาน</th><th class="n">ส่วนลด</th><th>โปร</th></tr></thead><tbody>${list.slice(0, limit).map(({ m, v: x }) => `<tr><td data-l="รุ่น"><a href="#car-${esc(m.id)}"><b>${esc(fullName(m))}</b></a><br><span class="small muted">${esc(x.name)}</span> ${ptChip(x.powertrain)}</td><td data-l="บูธ">${boothChip(brandOf(m))}</td><td class="n" data-l="ราคาปกติ">${fmt(x.priceList)}</td><td class="n" data-l="ราคาในงาน"><b style="color:var(--red-ink)">${fmt(vPrice(x))}</b></td><td class="n" data-l="ส่วนลด">${x.discount ? fmt(x.discount) + `<br><span class="small muted">${(pct(x) * 100).toFixed(1)}%</span>` : '–'}</td><td class="small" data-l="โปร">${esc(x.promoText || '')}${x.freeIns ? ` <b>ประกันฟรี ${x.freeIns} ปี</b>` : ''}</td></tr>`).join('')}</tbody>`;
     $('#dmore').innerHTML = list.length > limit ? `<button class="btn ghost" id="dm">แสดงเพิ่ม (${list.length - limit})</button>` : '';
     $('#dm')?.addEventListener('click', () => { limit += 80; render(); });
   };

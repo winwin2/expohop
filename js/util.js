@@ -20,7 +20,7 @@ export const PT = {
   ICE: 'เบนซิน', DIESEL: 'ดีเซล', HEV: 'ไฮบริด', MHEV: 'ไมลด์ไฮบริด', PHEV: 'ปลั๊กอินไฮบริด', EREV: 'EV ขยายระยะ', BEV: 'ไฟฟ้า 100%'
 };
 export const PT_GROUP = { ICE: 'น้ำมัน', DIESEL: 'น้ำมัน', MHEV: 'ไฮบริด', HEV: 'ไฮบริด', PHEV: 'ปลั๊กอิน', EREV: 'ปลั๊กอิน', BEV: 'EV' };
-export const PT_COLOR = { ICE: '#5c6378', DIESEL: '#7a5b2e', HEV: '#0f7d74', MHEV: '#0f7d74', PHEV: '#6a49b8', EREV: '#6a49b8', BEV: '#1563d8' };
+export const PT_COLOR = { ICE: '#8a8a92', DIESEL: '#b08968', HEV: '#12a394', MHEV: '#12a394', PHEV: '#8b6cf6', EREV: '#8b6cf6', BEV: '#2f7bff' };
 export const BODY = {
   sedan: 'ซีดาน', hatchback: 'แฮทช์แบ็ก', suv: 'SUV', mpv: 'MPV/7 ที่นั่ง', pickup: 'กระบะ', ppv: 'PPV',
   coupe: 'คูเป้/สปอร์ต', convertible: 'เปิดประทุน', wagon: 'แวกอน', van: 'รถตู้/แวน', truck: 'รถบรรทุก'
@@ -30,7 +30,7 @@ export const ADAS = {
   RCTA: 'เตือนรถตัดหลัง', '360CAM': 'กล้อง 360°', AUTOPARK: 'จอดอัตโนมัติ', HUD: 'Head-up display'
 };
 export const ptChip = p => `<span class="pt pt-${esc(p)}" title="${esc(PT[p] || p)}">${esc(PT_GROUP[p] === 'น้ำมัน' ? PT[p] : (p === 'BEV' ? 'EV' : p))}</span>`;
-export const boothChip = b => b ? `<a class="booth h${esc(b.hall)}" href="#map" data-booth="${esc(b.brandId)}" title="Challenger ${esc(b.hall)}">บูธ ${esc(b.booth)} · ฮอลล์ ${esc(b.hall)}</a>` : '';
+export const boothChip = b => b ? `<a class="booth h${esc(b.hall)}" href="#map" data-booth="${esc(b.brandId)}" title="Challenger ${esc(b.hall)}">${esc(b.booth)} · ฮอลล์ ${esc(b.hall)}</a>` : '';
 
 // ---------- costs (estimates, labelled as such in the UI) ----------
 export const DEFAULTS = { kmYear: 20000, petrol: 35, diesel: 32, elec: 4.5, years: 5, down: 25, loanYears: 5, rate: 2.49 };
@@ -107,4 +107,4 @@ export function tco(v, m, o = DEFAULTS) {
   };
   return { parts, total: Object.values(parts).reduce((a, b) => a + b, 0), energyNote: e.note };
 }
-export const TCO_LABEL = { price: ['ราคารถ', '#1d2b6b'], insurance: ['ประกันชั้น 1', '#e5202e'], compulsory: ['พ.ร.บ.', '#f08a24'], tax: ['ภาษีรถ', '#a9a3e0'], energy: ['ค่าพลังงาน', '#0f7d74'], service: ['ค่าบำรุงรักษา', '#7a5b2e'] };
+export const TCO_LABEL = { price: ['ราคารถ', '#8a8a92'], insurance: ['ประกันชั้น 1', '#ff3d1f'], compulsory: ['พ.ร.บ.', '#ffb020'], tax: ['ภาษีรถ', '#8b6cf6'], energy: ['ค่าพลังงาน', '#12a394'], service: ['ค่าบำรุงรักษา', '#2f7bff'] };

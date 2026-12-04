@@ -9,13 +9,13 @@ function labelTex(b, sel, n) {
   const [, , w, h] = b.rect, cw = 512, ch = Math.max(96, Math.min(1024, Math.round(512 * h / w)));
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const g = c.getContext('2d');
-  g.fillStyle = b.kind === 'car' ? '#ffffff' : b.kind === 'service' ? '#ffe08a' : '#e9ecf7'; g.fillRect(0, 0, cw, ch);
-  if (sel) { g.strokeStyle = '#e5202e'; g.lineWidth = 28; g.strokeRect(14, 14, cw - 28, ch - 28); }
+  g.fillStyle = b.kind === 'car' ? '#ffffff' : b.kind === 'service' ? '#ffe08a' : '#dcdce0'; g.fillRect(0, 0, cw, ch);
+  if (sel) { g.strokeStyle = '#ff3d1f'; g.lineWidth = 28; g.strokeRect(14, 14, cw - 28, ch - 28); }
   const t = b.short || b.label, vertical = w < 70 && h > 150;
   g.save(); g.translate(cw / 2, ch / 2); if (vertical) g.rotate(-Math.PI / 2);
   const room = vertical ? ch : cw;
   let fs = Math.min(150, room / Math.max(3.2, t.length * 0.6)); fs = Math.max(40, fs);
-  g.font = `700 ${fs}px "Chakra Petch", sans-serif`; g.fillStyle = sel ? '#c8101e' : '#1d2b6b';
+  g.font = `700 ${fs}px "Chakra Petch", sans-serif`; g.fillStyle = sel ? '#e02a0e' : '#0b0b0c';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, n ? fs * 0.25 : 0, room * 0.9);
   g.restore();
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -23,7 +23,7 @@ function labelTex(b, sel, n) {
 }
 function pinSprite(n) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#e5202e'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#ff3d1f'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
   g.fillStyle = '#fff'; g.font = '700 64px "Chakra Petch", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 64, 68);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })); s.scale.set(70, 70, 1); s.renderOrder = 10;
@@ -40,9 +40,9 @@ export async function mount3D(el, opts) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x334477, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-800, 1600, 1200); scene.add(sun);
   // floor + lobby
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2473, 6, 700), new THREE.MeshLambertMaterial({ color: 0x1d2b6b }));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(2473, 6, 700), new THREE.MeshLambertMaterial({ color: 0x17171b }));
   floor.position.set(...(() => { const [x, z] = W(62 + 2473 / 2, 275 + 350); return [x, -3, z]; })()); scene.add(floor);
-  const lobby = new THREE.Mesh(new THREE.BoxGeometry(2473, 4, 60), new THREE.MeshLambertMaterial({ color: 0xc9cfe6 }));
+  const lobby = new THREE.Mesh(new THREE.BoxGeometry(2473, 4, 60), new THREE.MeshLambertMaterial({ color: 0x2c2c33 }));
   lobby.position.set(W(1298, 0)[0], -2, W(0, 1005)[1]); scene.add(lobby);
   for (const [x0, x1, h] of [[62, 880, 1], [880, 1660, 2], [1660, 2535, 3]]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 30, 14), new THREE.MeshLambertMaterial({ color: HALL_C[h] }));
@@ -61,7 +61,7 @@ export async function mount3D(el, opts) {
       const k = b.rect.join(','); if (seen.has(k)) continue; seen.add(k);   // shared booths drawn once
       const sel = hi.has(b.id) || !!stops[b.id];
       const [x, y, w, h] = b.rect, H = b.kind === 'car' ? (sel ? 60 : 38) : b.kind === 'service' ? 8 : 20;
-      const side = new THREE.MeshLambertMaterial({ color: sel ? 0xe5202e : new THREE.Color(HALL_C[hallOf(b)]) });
+      const side = new THREE.MeshLambertMaterial({ color: sel ? 0xff3d1f : new THREE.Color(HALL_C[hallOf(b)]) });
       const top = new THREE.MeshLambertMaterial({ map: labelTex(b, sel) });
       const m = new THREE.Mesh(new THREE.BoxGeometry(w - 4, H, h - 4), [side, side, top, side, side, side]);
       const [cx, cz] = W(x + w / 2, y + h / 2); m.position.set(cx, H / 2, cz); m.userData.id = b.id;
@@ -72,7 +72,7 @@ export async function mount3D(el, opts) {
       const path = new THREE.CurvePath();
       const P = o.route.points.map(([x, y]) => { const [a, b] = W(x, y); return new THREE.Vector3(a, 6, b); });
       for (let i = 1; i < P.length; i++) path.add(new THREE.LineCurve3(P[i - 1], P[i]));
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(64, P.length * 12), 6, 8, false), new THREE.MeshBasicMaterial({ color: 0xe5202e }));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(64, P.length * 12), 6, 8, false), new THREE.MeshBasicMaterial({ color: 0xff3d1f }));
       group.add(tube); curve = path;
       marker = new THREE.Mesh(new THREE.SphereGeometry(14, 20, 14), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x330000 }));
       group.add(marker);

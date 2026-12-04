@@ -1,7 +1,7 @@
 // State, data loading and shared renderers.
 import { $, esc, fmt, short, clamp, safeUrl, store, toast, PT, BODY, ptChip, boothChip, DEFAULTS, installment } from './util.js';
 import { buildGraph } from './route.js';
-import { mapSVG, panZoom } from './map2d.js';
+import { mapSVG, panZoom, VB } from './map2d.js';
 
 export const S = {
   data: null, brands: {}, models: [], byId: {}, mapBooths: [], extras: [], boothOf: {},
@@ -44,6 +44,7 @@ export async function loadData(onProgress) {
 // ---------- helpers ----------
 export const brandOf = m => S.brands[m.brandId];
 export const vPrice = v => v.net ?? v.priceList;
+export const fullName = m => { const b = brandOf(m).name; return m.name.toLowerCase().startsWith(b.toLowerCase()) ? m.name : b + ' ' + m.name; };
 export function defaultVariant(m) {
   if (S.vsel[m.id] != null && m.variants[S.vsel[m.id]]) return S.vsel[m.id];
   let bi = 0, bp = Infinity; m.variants.forEach((v, i) => { const p = vPrice(v) ?? Infinity; if (p < bp) { bp = p; bi = i; } });
@@ -74,24 +75,23 @@ const ICON = {
   cmp: '<svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 9h5v11h-5z"/></svg>'
 };
 export function priceBlock(m) {
-  if (!hasPrice(m)) return `<div class="pr"><span class="muted">${m.status === 'concept' ? 'รถต้นแบบ ไม่มีราคาขาย' : 'ยังไม่ประกาศราคา'}</span></div>`;
-  if (m.maxDisc > 0 && m.netMin < m.priceMin) return `<div class="pr"><span class="now price">${fmt(m.netMin)}</span><span class="was price">${fmt(m.priceMin)}</span><span class="small muted">บาท · เริ่มต้นในงาน</span></div>`;
-  return `<div class="pr"><span class="list price">${fmt(m.priceMin)}</span><span class="small muted">บาท${m.priceMax > m.priceMin ? ' · ถึง ' + short(m.priceMax) : ''}</span></div>`;
+  if (!hasPrice(m)) return `<div class="pr"><span class="sub">${m.status === 'concept' ? 'รถต้นแบบ ไม่มีราคาขาย' : 'ยังไม่ประกาศราคา'}</span></div>`;
+  if (m.maxDisc > 0 && m.netMin < m.priceMin) return `<div class="pr"><span class="now price">${fmt(m.netMin)}</span><span class="was price">${fmt(m.priceMin)}</span></div>`;
+  return `<div class="pr"><span class="list price">${fmt(m.priceMin)}</span>${m.priceMax > m.priceMin ? `<span class="sub">ถึง ${short(m.priceMax)}</span>` : ''}</div>`;
 }
 export function card(m) {
-  const b = brandOf(m), v = m.variants[defaultVariant(m)];
-  const seats = v?.specs?.seats; const p = promoShort(m);
+  const b = brandOf(m), v = m.variants[defaultVariant(m)], seats = v?.specs?.seats;
+  const sub = [hasPrice(m) ? `ผ่อน ~${fmt(installment(m.netMin, S.opts.down, S.opts.loanYears, S.opts.rate))}/เดือน` : '', m.freeIns ? `ประกันฟรี ${m.freeIns} ปี` : ''].filter(Boolean).join(' · ');
   return `<article class="card fade">
   <a class="ph" href="#car-${esc(m.id)}" tabindex="-1" aria-hidden="true">${imgTag(m)}</a>
-  ${m.maxDisc > 0 ? `<span class="badge">ลด ${short(m.maxDisc)}</span>` : ''}${m.newAtShow ? '<span class="badge new">ใหม่ในงาน</span>' : ''}
+  <div class="tags">${m.maxDisc > 0 ? `<span class="tag">ลด ${short(m.maxDisc)}</span>` : ''}${m.newAtShow ? '<span class="tag k">ใหม่ในงาน</span>' : ''}</div>
   <div class="acts"><button class="ib" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}" aria-label="บันทึก ${esc(m.name)}">${ICON.heart}</button><button class="ib" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}" aria-label="เพิ่มเข้าเทียบ ${esc(m.name)}">${ICON.cmp}</button></div>
   <div class="bd">
-    <div class="meta"><b>${esc(b.name)}</b>${boothChip(b)}</div>
+    <div class="meta"><span class="bn">${esc(b.name)}</span>${boothChip(b)}</div>
     <a class="nm" href="#car-${esc(m.id)}">${esc(m.name)}</a>
-    <div class="meta">${m.pts.map(ptChip).join('')}<span>${esc(BODY[m.bodyType] || m.bodyType)}${seats ? ' · ' + seats + ' ที่นั่ง' : ''}</span>${m.freeIns ? `<span>· ประกันฟรี ${m.freeIns} ปี</span>` : ''}</div>
-    ${p ? `<div class="promo">${esc(p)}</div>` : ''}
+    <div class="meta">${m.pts.map(ptChip).join('')}<span>${esc(BODY[m.bodyType] || m.bodyType)}${seats ? ' · ' + seats + ' ที่นั่ง' : ''}</span></div>
     ${priceBlock(m)}
-    ${hasPrice(m) ? `<div class="small muted">ผ่อนประมาณ <span class="num">${fmt(installment(m.netMin, S.opts.down, S.opts.loanYears, S.opts.rate))}</span> บ./เดือน (ดาวน์ ${S.opts.down}% ${S.opts.loanYears} ปี)</div>` : ''}
+    ${sub ? `<div class="sub">${sub}</div>` : ''}
   </div></article>`;
 }
 export const ICONS = ICON;
@@ -125,6 +125,13 @@ export function mountMap(host, o) {
     box.innerHTML = mapSVG({ booths: S.mapBooths, extras: S.extras, entrances: S.data.entrances, ...cur });
     const svg = box.querySelector('svg'); svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
     pz = panZoom(svg);
+    // narrow screens: fill the height and start at the entrance / highlighted booth; pan sideways for the rest
+    const bb = box.getBoundingClientRect(), fillW = VB[3] * bb.width / Math.max(1, bb.height);
+    if (fillW < VB[2] * 0.8) {
+      const hb = cur.highlight && S.mapBooths.concat(S.extras).find(x => cur.highlight.has(x.id));
+      const fx = cur.route?.start?.x ?? (hb ? hb.rect[0] + hb.rect[2] / 2 : VB[0] + VB[2] / 2);
+      pz.view(Math.max(VB[0], Math.min(VB[0] + VB[2] - fillW, fx - fillW / 2)), VB[1], fillW, VB[3]);
+    }
     svg.addEventListener('click', e => { const g = e.target.closest('[data-id]'); if (g) pick(g.dataset.id); });
     svg.addEventListener('keydown', e => { const g = e.target.closest('[data-id]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.onPick?.(g.dataset.id); } });
   };

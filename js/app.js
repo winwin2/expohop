@@ -1,6 +1,6 @@
 // ExpoHop — router, home, browse, car detail, search, lightbox.
 import { $, $$, esc, fmt, baht, short, clamp, store, toast, safeUrl, PT, PT_GROUP, PT_COLOR, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, energyYear, installment, tco, TCO_LABEL } from './util.js';
-import { S, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, priceBlock, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, ICONS, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
+import { fullName, S, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, priceBlock, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, ICONS, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
 import { planTour } from './route.js';
 import { mapSVG } from './map2d.js';
 import * as more from './more.js';
@@ -27,6 +27,7 @@ let cleanup = null;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   cleanup?.(); cleanup = null;
+  document.body.classList.toggle('on-hero', h === 'home');
   const nav = h.startsWith('car-') ? 'cars' : h.startsWith('brand-') ? 'cars' : h;
   $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const R = {
@@ -48,71 +49,94 @@ export { route };
 function home() {
   const ms = S.models, priced = ms.filter(hasPrice);
   const nBrands = Object.values(S.brands).filter(b => b.models).length;
+  const nVar = ms.reduce((s, m) => s + m.variants.length, 0), nImg = ms.reduce((s, m) => s + m.images.length, 0);
   const deals = [...priced].filter(m => m.maxDisc > 0).sort((a, b) => b.maxDisc - a.maxDisc).slice(0, 12);
-  const fresh = ms.filter(m => m.newAtShow).slice(0, 12);
-  const end = new Date(2026, 11, 13, 22), now = new Date(), days = Math.ceil((end - now) / 864e5);
-  const evTax = Math.ceil((new Date(2027, 0, 1) - now) / 864e5);
-  const budget = store.get('budget', 1000000);
+  const fresh = ms.filter(m => m.newAtShow && m.images.length).slice(0, 12);
+  const end = new Date(2026, 11, 13, 22), now = new Date(), days = Math.max(0, Math.ceil((end - now) / 864e5));
+  const evTax = Math.max(0, Math.ceil((new Date(2027, 0, 1) - now) / 864e5));
+  const budget = store.get('budget', 1000000), top = deals[0];
+  const TYPES = [['suv', 'SUV'], ['sedan', 'ซีดาน'], ['hatchback', 'แฮทช์แบ็ก'], ['mpv', 'MPV 7 ที่นั่ง'], ['pickup', 'กระบะ'], ['ppv', 'PPV'], ['coupe', 'สปอร์ต'], ['van', 'รถตู้']];
+  const brandsAZ = Object.values(S.brands).sort((a, b) => a.name.localeCompare(b.name));
+  const marq = brandsAZ.map(b => `<a href="#brand-${esc(b.id)}">${esc(b.name)}</a>`).join('');
   view.innerHTML = `
-  <section class="band hero"><div class="hero-g">
-    <div>
-      <h1>รถ <span class="num">${fmt(ms.length)}</span> รุ่น จาก <span class="num">${nBrands}</span> แบรนด์ เดินงานแบบรู้ก่อนว่าบูธไหนคุ้ม</h1>
-      <p>รวมราคาปกติกับราคาโปรในงาน Motor Expo 2026 สเปค การรับประกัน ประกันภัย แล้ววางเส้นทางเดินตามงบให้ในคลิกเดียว ฟรี ไม่มีโฆษณา</p>
-      <div class="facts"><span class="chip">2–13 ธ.ค. 2569</span><span class="chip">IMPACT Challenger 1–3</span><span class="chip">จ.–ศ. 12:00–22:00 · ส.–อา. 11:00–22:00</span></div>
+  <section class="hero">
+    <div class="hero-bg"><img src="img/ui/hero-b.webp" alt="" fetchpriority="high"></div>
+    <div class="hero-in">
+      <div class="hero-grid">
+        <div>
+          <p class="live"><i></i>Motor Expo 2026 ${days > 0 ? `กำลังจัดอยู่ · เหลืออีก ${days} วัน` : '· 2–13 ธ.ค. 2569'}</p>
+          <h1 class="display">รู้ก่อนเดิน<br>บูธไหนคุ้มสุด</h1>
+          <p class="lede">ราคาปกติเทียบราคาโปรในงานของรถ ${fmt(ms.length)} รุ่น พร้อมสเปค ประกัน การรับประกัน และเส้นทางเดินตามงบของคุณ ใช้ฟรี ไม่มีโฆษณา</p>
+        </div>
+        <form class="budget" id="bq">
+          <label for="bqr">งบของคุณ หลังหักโปร</label>
+          <span class="budget-out" id="bqo">${baht(budget)}</span>
+          <input type="range" id="bqr" min="0" max="100" step="0.5" value="${sliderFromBudget(budget)}" aria-describedby="bqo">
+          <span class="small" id="bqn" style="color:rgb(255 255 255/.7)"></span>
+          <button class="btn" type="submit">วางแผนเดินงานตามงบนี้ <span class="arr">→</span></button>
+          <a class="btn ghost" href="#quiz">ยังไม่แน่ใจ ช่วยเลือกใน 5 ข้อ</a>
+        </form>
+      </div>
+      <div class="hero-stats">
+        <div><b>${fmt(ms.length)}</b><span>รุ่นรถในงาน</span></div>
+        <div><b>${nBrands}</b><span>แบรนด์</span></div>
+        <div><b>${fmt(nVar)}</b><span>รุ่นย่อยพร้อมราคา</span></div>
+        <div><b>${fmt(nImg)}</b><span>ภาพรถ</span></div>
+      </div>
     </div>
-      <form class="budget-box" id="bq">
-        <label for="bqr">งบของคุณ (ราคาหลังหักโปร)</label>
-        <span class="budget-out" id="bqo">${baht(budget)}</span>
-        <input type="range" id="bqr" min="0" max="100" step="0.5" value="${sliderFromBudget(budget)}" aria-describedby="bqo">
-        <div class="row"><button class="btn" type="submit">วางแผนเดินงานตามงบนี้</button><a class="btn ghost" href="#quiz">ไม่แน่ใจ? ตอบ 5 ข้อ ให้ช่วยเลือก</a></div>
-        <p class="small muted" id="bqn" style="margin:8px 0 0"></p>
-      </form>
-    <div class="hero-pic" aria-hidden="true"><div class="tilt" id="heroMap"></div></div>
-  </div></section>
-  <div class="strip"><span>งานเหลืออีก <b>${Math.max(0, days)}</b> วัน</span><span>EV นำเข้าเจอโครงสร้างภาษีใหม่ใน <b>${Math.max(0, evTax)}</b> วัน (1 ม.ค. 2570)</span><a href="#info">ทำไมเรื่องนี้สำคัญ</a></div>
+  </section>
+  <div class="marq" aria-label="แบรนด์ในงาน"><div>${marq}${marq}</div></div>
   <section class="band"><div class="wrap">
-    <div class="tiles">
-      <a class="tile" href="#plan"><svg viewBox="0 0 24 24"><path d="M5 20c0-6 6-4 6-10a3 3 0 1 0-6 0M15 6l4 4-4 4M19 10h-6"/></svg><b>แผนเดินงานตามงบ</b><span class="muted small">เลือกงบหรือค่างวด ได้ลำดับบูธพร้อมแผนที่และเวลาเดิน</span></a>
-      <a class="tile" href="#quiz"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg><b>ช่วยเลือกรถ</b><span class="muted small">ตอบ 5 ข้อ ได้รุ่นที่เหมาะกับการใช้ชีวิตจริง</span></a>
-      <a class="tile" href="#compare"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 9h5v11h-5z"/></svg><b>เทียบทุกมิติ</b><span class="muted small">ราคา โปร สเปค ประกันภัย การรับประกัน ค่าใช้จ่าย 5 ปี</span></a>
-      <a class="tile" href="#map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><b>แผนที่ 3 มิติ</b><span class="muted small">แตะบูธเพื่อดูรถทุกคันในบูธนั้น</span></a>
+    <div class="sec-h rv"><h2>ครบทุกเรื่อง ก่อนเซ็นใบจอง</h2><span class="muted">2–13 ธ.ค. 2569 · IMPACT Challenger 1–3 · จ.–ศ. 12:00–22:00 · ส.–อา. 11:00–22:00</span></div>
+    <div class="bento">
+      <a class="bt a rv" href="#plan"><div class="tilt" id="heroMap" aria-hidden="true"></div><span class="go">↗</span><h3>แผนเดินงานตามงบ</h3><p>บอกงบหรือค่างวดที่ไหว รับลำดับบูธที่เดินสั้นที่สุด รถที่ควรดูในแต่ละบูธ และเวลาเดิน บนแผนที่ 2D และ 3D</p></a>
+      <a class="bt b rv" href="#quiz"><span class="go">↗</span><span class="huge">5 ข้อ</span><h3>ช่วยเลือกรถที่ใช่</h3><p>ตอบจากการใช้ชีวิตจริง ได้รุ่นที่ควรไปดูพร้อมเหตุผล</p></a>
+      <a class="bt c rv" href="#compare"><span class="go">↗</span><div class="bars" aria-hidden="true"><i style="width:92%"></i><i style="width:64%"></i><i style="width:78%"></i></div><h3>เทียบทุกมิติ</h3><p>ราคา โปร สเปค ประกัน การรับประกัน ค่าใช้จ่าย 5 ปี พร้อมกันสูงสุด 4 คัน</p></a>
+      <a class="bt d rv" href="#deals"><span class="go">↗</span><span class="huge">−${top ? short(top.maxDisc) : '0'}</span><h3>ส่วนลดสูงสุดตอนนี้</h3><p>${top ? esc(fullName(top)) + ' · ' : ''}ดูโปรทุกรุ่นย่อยในงาน</p></a>
+      <a class="bt e rv" href="#info"><span class="go">↗</span><span class="huge">${evTax} วัน</span><h3>ก่อนภาษี EV นำเข้าเปลี่ยน</h3><p>โครงสร้างใหม่เริ่ม 1 ม.ค. 2570 เหตุผลที่โปรช่วงนี้แรง</p></a>
+      <a class="bt f rv" href="#map"><span class="go">↗</span><span class="huge">3D</span><h3>แผนที่บูธทั้งฮอลล์</h3><p>แตะบูธเพื่อดูรถทุกคันและโปรของค่ายนั้น</p></a>
     </div>
   </div></section>
-  ${deals.length ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="sec-h"><h2>ส่วนลดเงินสดมากที่สุดตอนนี้</h2><a href="#deals">ดูโปรทั้งหมด</a></div><div class="hscroll">${deals.map(card).join('')}</div></div></section>` : ''}
-  <section class="band" style="padding-top:0"><div class="wrap">
-    <div class="sec-h"><h2>ราคาเริ่มต้นในงาน แยกตามพลังงาน</h2><span class="muted small">แตะจุดเพื่อดูรุ่นนั้น · แกนราคาแบบลอการิทึม</span></div>
-    <div class="fig" id="dist" style="background:var(--soft);min-height:300px"></div>
+  <section class="band nt"><div class="wrap">
+    <div class="sec-h rv"><h2>เริ่มจากแบบรถที่ใช่</h2><a href="#cars">รถทั้งหมด</a></div>
+    <div class="types">${TYPES.map(([k, n]) => { const l = priced.filter(m => m.bodyType === k); return l.length ? `<a class="ty" href="#cars" data-type="${k}"><img src="img/ui/type-${k}.webp" alt="" loading="lazy"><b>${n}</b><span>${l.length} รุ่น · เริ่ม ${short(Math.min(...l.map(m => m.netMin)))} บาท</span></a>` : ''; }).join('')}</div>
   </div></section>
-  ${fresh.length ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="sec-h"><h2>เปิดตัวใหม่ในงาน</h2><a href="#cars">ดูรถทั้งหมด</a></div><div class="hscroll">${fresh.map(card).join('')}</div></div></section>` : ''}
-  <section class="band" style="padding-top:0"><div class="wrap"><div class="sec-h"><h2>แบรนด์ในงาน</h2><a href="#brands">ทุกแบรนด์</a></div>
-    <div class="pills">${Object.values(S.brands).sort((a, b) => a.name.localeCompare(b.name)).map(b => `<a class="pill" style="display:inline-flex;align-items:center;text-decoration:none" href="#brand-${esc(b.id)}">${esc(b.name)} <span class="muted small">&nbsp;${esc(b.booth)}</span></a>`).join('')}</div>
+  ${deals.length ? `<section class="band nt"><div class="wrap"><div class="sec-h rv"><h2>ส่วนลดเงินสดมากที่สุด</h2><a href="#deals">โปรทั้งหมด</a></div><div class="hscroll">${deals.map(card).join('')}</div></div></section>` : ''}
+  <section class="band nt"><div class="wrap">
+    <div class="sec-h rv"><h2>งบเท่านี้ ได้รถแบบไหน</h2><span class="muted small">ราคาเริ่มต้นในงานของทุกรุ่น แยกตามพลังงาน · แตะจุดเพื่อเปิดรุ่นนั้น</span></div>
+    <div class="fig" id="dist" style="background:var(--soft);min-height:320px"></div>
+  </div></section>
+  ${fresh.length ? `<section class="band nt"><div class="wrap"><div class="sec-h rv"><h2>เปิดตัวใหม่ในงาน</h2><a href="#cars">รถทั้งหมด</a></div><div class="hscroll">${fresh.map(card).join('')}</div></div></section>` : ''}
+  <section class="band nt"><div class="wrap"><div class="sec-h rv"><h2>${brandsAZ.length} แบรนด์ในงาน</h2><a href="#brands">ดูโปรแต่ละค่าย</a></div>
+    <div class="bwall">${brandsAZ.map(b => `<a class="bw" href="#brand-${esc(b.id)}"><b>${esc(b.name)}</b><span>บูธ ${esc(b.booth)} · ฮอลล์ ${b.hall}${b.models ? ' · ' + b.models + ' รุ่น' : ''}</span></a>`).join('')}</div>
   </div></section>`;
   // budget box
   const r = $('#bqr'), o = $('#bqo'), n = $('#bqn');
-  const upd = () => { const b = budgetFromSlider(+r.value); o.textContent = baht(b); const c = S.models.filter(m => m.netMin && m.netMin <= b && m.netMin >= b * 0.55).length; n.textContent = `มี ${c} รุ่นในช่วง ${short(b * 0.55)}–${short(b)} บาท`; };
+  const upd = () => { const b = budgetFromSlider(+r.value); o.textContent = baht(b); const c = S.models.filter(m => m.netMin && m.netMin <= b && m.netMin >= b * 0.55).length; n.textContent = `${c} รุ่นในช่วง ${short(b * 0.55)}–${short(b)} บาท`; };
   r.addEventListener('input', upd); upd();
   $('#bq').addEventListener('submit', e => { e.preventDefault(); store.set('budget', budgetFromSlider(+r.value)); S.planPreset = { budget: budgetFromSlider(+r.value) }; location.hash = 'plan'; });
-  // hero picture: tilted map with a sample route through the biggest-discount booths
+  $$('.ty').forEach(a => a.addEventListener('click', () => store.set('f', { body: [a.dataset.type] })));
+  // live tilted map with a sample route through the biggest-discount booths
   const ids = [...new Set(deals.map(m => S.boothOf[m.brandId]))].slice(0, 6);
   const t = ids.length > 1 ? planTour(ids, 'E2') : null;
   const stops = {}; t?.order.forEach((id, i) => stops[id] = i + 1);
   $('#heroMap').innerHTML = mapSVG({ booths: S.mapBooths, extras: S.extras, entrances: S.data.entrances, route: t, stops, tilt: true, startGate: 'E2' });
-  // distribution chart
+  // price distribution
   const fig = $('#dist');
   const rows = [['น้ำมัน', ['ICE', 'DIESEL']], ['ไฮบริด', ['HEV', 'MHEV']], ['ปลั๊กอิน', ['PHEV', 'EREV']], ['EV', ['BEV']]];
   const dots = priced.map(m => { const v = m.variants.reduce((a, x) => (vPrice(x) ?? 1e12) < (vPrice(a) ?? 1e12) ? x : a, m.variants[0]); return { m, p: vPrice(v), pt: v.powertrain }; }).filter(d => d.p);
   const draw = () => {
-    const W = fig.clientWidth, H = fig.clientHeight, L = W < 520 ? 62 : 90, R = 16, T = 18, B = 34, lo = Math.log(250000), hi = Math.log(Math.max(15e6, ...dots.map(d => d.p)));
+    const W = fig.clientWidth, H = fig.clientHeight, L = W < 520 ? 62 : 96, R = 20, T = 22, B = 38, lo = Math.log(250000), hi = Math.log(Math.max(15e6, ...dots.map(d => d.p)));
     const X = p => L + (Math.log(p) - lo) / (hi - lo) * (W - L - R), rh = (H - T - B) / rows.length;
-    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคาเริ่มต้นแยกตามพลังงาน">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคาเริ่มต้นแยกตามพลังงาน" font-family="Archivo, Anuphan, sans-serif">`;
     const ticks = W < 520 ? [5e5, 1e6, 3e6, 1e7] : [3e5, 5e5, 1e6, 2e6, 3e6, 5e6, 1e7];
-    for (const tk of ticks) s += `<line x1="${X(tk)}" x2="${X(tk)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/><text x="${X(tk)}" y="${H - 12}" font-size="12" text-anchor="middle" fill="var(--mut)">${short(tk)}</text>`;
+    for (const tk of ticks) s += `<line x1="${X(tk)}" x2="${X(tk)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/><text x="${X(tk)}" y="${H - 14}" font-size="12" text-anchor="middle" fill="var(--mut)">${short(tk)}</text>`;
     rows.forEach(([name, pts], i) => {
       const y0 = T + i * rh + rh / 2;
-      s += `<text x="8" y="${y0}" font-size="${W < 520 ? 12 : 14}" dominant-baseline="middle" fill="var(--ink)" font-weight="600">${name}</text>`;
+      s += `<text x="12" y="${y0}" font-size="${W < 520 ? 12.5 : 15}" dominant-baseline="middle" fill="var(--ink)" font-weight="700">${name}</text>`;
       dots.filter(d => pts.includes(d.pt)).forEach((d, j) => {
         const jy = ((j * 37) % 11 - 5) / 5 * rh * 0.3;
-        s += `<a href="#car-${esc(d.m.id)}"><circle cx="${X(d.p).toFixed(1)}" cy="${(y0 + jy).toFixed(1)}" r="${W < 520 ? 4.5 : 6}" fill="${PT_COLOR[d.pt]}" fill-opacity=".75" stroke="var(--bg)"><title>${esc(brandOf(d.m).name + ' ' + d.m.name)} · ${fmt(d.p)} บาท</title></circle></a>`;
+        s += `<a href="#car-${esc(d.m.id)}"><circle cx="${X(d.p).toFixed(1)}" cy="${(y0 + jy).toFixed(1)}" r="${W < 520 ? 4.5 : 6.5}" fill="${PT_COLOR[d.pt]}" fill-opacity=".8" stroke="var(--soft)" stroke-width="1.5"><title>${esc(fullName(d.m))} · ${fmt(d.p)} บาท</title></circle></a>`;
       });
     });
     fig.innerHTML = s + '</svg>';
@@ -281,13 +305,15 @@ function detail(m) {
 
 // ---------- search + lightbox + global ----------
 function bindGlobal() {
+  const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 24);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
   const sh = $('#searchSheet'), q = $('#q'), res = $('#qres');
   const open = () => { sh.hidden = false; q.value = ''; render(''); setTimeout(() => q.focus(), 30); };
   const close = () => { sh.hidden = true; };
   const render = t => {
     t = t.trim().toLowerCase();
     const list = (t ? S.models.filter(m => `${brandOf(m).name} ${brandOf(m).nameTh || ''} ${m.name} ${m.nameTh || ''} ${BODY[m.bodyType] || ''} ${m.segment || ''}`.toLowerCase().includes(t)) : S.models.filter(m => m.newAtShow || m.maxDisc).slice(0, 8)).slice(0, 30);
-    res.innerHTML = (t ? '' : '<p class="small muted">แนะนำ: เปิดตัวใหม่และมีส่วนลดในงาน</p>') + (list.map(m => `<a href="#car-${esc(m.id)}">${m.images[0] ? `<img src="${esc(m.images[0].t)}" alt="" loading="lazy">` : `<span style="width:72px;flex:none">${placeholder(m)}</span>`}<span><b>${esc(brandOf(m).name)} ${esc(m.name)}</b><br><span class="small muted">${m.netMin ? 'เริ่ม ' + fmt(m.netMin) + ' บาท' : 'ยังไม่ประกาศราคา'} · บูธ ${esc(brandOf(m).booth)}</span></span></a>`).join('') || '<p class="empty">ไม่พบรุ่นที่ค้นหา</p>');
+    res.innerHTML = (t ? '' : '<p class="small muted">แนะนำ: เปิดตัวใหม่และมีส่วนลดในงาน</p>') + (list.map(m => `<a href="#car-${esc(m.id)}">${m.images[0] ? `<img src="${esc(m.images[0].t)}" alt="" loading="lazy">` : `<span style="width:72px;flex:none">${placeholder(m)}</span>`}<span><b>${esc(fullName(m))}</b><br><span class="small muted">${m.netMin ? 'เริ่ม ' + fmt(m.netMin) + ' บาท' : 'ยังไม่ประกาศราคา'} · บูธ ${esc(brandOf(m).booth)}</span></span></a>`).join('') || '<p class="empty">ไม่พบรุ่นที่ค้นหา</p>');
   };
   $('#openSearch').addEventListener('click', open);
   q.addEventListener('input', () => render(q.value));

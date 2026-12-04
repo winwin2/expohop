@@ -18,39 +18,39 @@ export function mapSVG(o) {
   const tilt = !!o.tilt, hi = o.highlight || new Set(), stops = o.stops || {};
   const anim = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s = `<svg viewBox="${VB.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="แผนผังงาน Motor Expo 2026" font-family="Chakra Petch, sans-serif">`;
-  s += `<style>.bl{fill:#1d2b6b;font-weight:600;pointer-events:none}.sel .bl{fill:#c8101e}.br{cursor:pointer}.br:hover rect.top{fill:#fff4f4}</style>`;
+  s += `<style>.bl{fill:#0b0b0c;font-weight:600;pointer-events:none}.sel .bl{fill:#e02a0e}.br{cursor:pointer}.br:hover rect.top{fill:#ffe9e4}</style>`;
   // hall bands and floor
   for (const [x0, x1, name, c] of HALLS) {
-    s += `<rect x="${x0}" y="246" width="${x1 - x0}" height="24" fill="${c}" opacity=".9"/><text x="${x0 + 14}" y="262" font-size="17" fill="#10162f" font-weight="700">${name}</text>`;
+    s += `<rect x="${x0}" y="246" width="${x1 - x0}" height="24" fill="${c}" opacity=".9"/><text x="${x0 + 14}" y="262" font-size="17" fill="#0b0b0c" font-weight="700">${name}</text>`;
   }
-  s += `<rect x="62" y="275" width="2473" height="700" rx="8" fill="#1d2b6b"/>`;
-  s += `<rect x="62" y="975" width="2473" height="30" fill="#c9cfe6"/><text x="80" y="996" font-size="16" fill="#1d2b6b">ล็อบบี้ / ทางเดินหน้าฮอลล์</text>`;
+  s += `<rect x="62" y="275" width="2473" height="700" rx="8" fill="#17171b"/>`;
+  s += `<rect x="62" y="975" width="2473" height="30" fill="#2c2c33"/><text x="80" y="996" font-size="16" fill="#9a9aa3">ล็อบบี้ / ทางเดินหน้าฮอลล์</text>`;
   const all = [...(o.extras || []), ...o.booths];
   for (const b of all) {
     const [x, y, w, h] = b.rect, sel = hi.has(b.id) || stops[b.id];
-    const top = b.kind === 'car' ? '#ffffff' : b.kind === 'service' ? '#ffe08a' : b.kind === 'used' ? '#e3e7f6' : '#eef0f8';
+    const top = b.kind === 'car' ? '#ffffff' : b.kind === 'service' ? '#ffe08a' : b.kind === 'used' ? '#cfcfd6' : '#dcdce0';
     s += `<g class="br${sel ? ' sel' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.label)} บูธ ${esc(b.booth)}">`;
-    if (tilt) s += `<rect x="${x + 6}" y="${y + 12}" width="${w}" height="${h}" rx="3" fill="#0a1030" opacity=".55"/><rect x="${x}" y="${y + h - 3}" width="${w}" height="12" fill="${sel ? '#9b0f1a' : '#8f9bc9'}"/>`;
-    s += `<rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${top}"${sel ? ' stroke="#e5202e" stroke-width="7"' : ''}/>`;
+    if (tilt) s += `<rect x="${x + 6}" y="${y + 12}" width="${w}" height="${h}" rx="3" fill="#000000" opacity=".55"/><rect x="${x}" y="${y + h - 3}" width="${w}" height="12" fill="${sel ? '#b3200a' : '#9a9aa3'}"/>`;
+    s += `<rect class="top" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${top}"${sel ? ' stroke="#ff3d1f" stroke-width="7"' : ''}/>`;
     if (b.kind !== 'service' && w > 30) s += label(b, b.kind === 'car' ? 30 : 18);
     s += `</g>`;
   }
   // entrances
   for (const e of o.entrances || []) {
     const on = e.id === o.startGate;
-    s += `<g><path d="M${e.x} 1000 l-12 -18 h8 v-14 h8 v14 h8z" fill="${on ? '#e5202e' : '#5b6386'}"/>${on ? `<text x="${e.x}" y="1003" font-size="15" text-anchor="middle" fill="#e5202e" font-weight="700" dy="0">เริ่ม</text>` : ''}</g>`;
+    s += `<g><path d="M${e.x} 1000 l-12 -18 h8 v-14 h8 v14 h8z" fill="${on ? '#ff3d1f' : '#5b6386'}"/>${on ? `<text x="${e.x}" y="1003" font-size="15" text-anchor="middle" fill="#ff3d1f" font-weight="700" dy="0">เริ่ม</text>` : ''}</g>`;
   }
   // route
   if (o.route && o.route.points.length > 1) {
     const d = pathD(o.route.points), L = Math.round(plen(o.route.points));
     s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
-    s += `<path d="${d}" fill="none" stroke="#e5202e" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"${anim ? ` stroke-dasharray="${L}" stroke-dashoffset="${L}" style="animation:dash ${Math.min(6, 1.5 + L / 2500)}s ease-out forwards"` : ''}/>`;
-    if (anim) s += `<circle r="11" fill="#fff" stroke="#e5202e" stroke-width="5"><animateMotion dur="${Math.max(6, L / 260).toFixed(1)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    s += `<path d="${d}" fill="none" stroke="#ff3d1f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"${anim ? ` stroke-dasharray="${L}" stroke-dashoffset="${L}" style="animation:dash ${Math.min(6, 1.5 + L / 2500)}s ease-out forwards"` : ''}/>`;
+    if (anim) s += `<circle r="11" fill="#fff" stroke="#ff3d1f" stroke-width="5"><animateMotion dur="${Math.max(6, L / 260).toFixed(1)}s" repeatCount="indefinite" path="${d}"/></circle>`;
   }
   for (const [id, n] of Object.entries(stops)) {
     const b = o.booths.find(x => x.id === id); if (!b) continue;
     const [x, y, w] = b.rect;
-    s += `<g pointer-events="none"><circle cx="${x + w - 4}" cy="${y + 4}" r="24" fill="#e5202e" stroke="#fff" stroke-width="4"/><text x="${x + w - 4}" y="${y + 5}" font-size="26" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${n}</text></g>`;
+    s += `<g pointer-events="none"><circle cx="${x + w - 4}" cy="${y + 4}" r="24" fill="#ff3d1f" stroke="#fff" stroke-width="4"/><text x="${x + w - 4}" y="${y + 5}" font-size="26" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${n}</text></g>`;
   }
   return s + '</svg>';
 }
@@ -80,5 +80,6 @@ export function panZoom(svg) {
   });
   const up = e => { pts.delete(e.pointerId); last = null; setTimeout(() => delete svg.dataset.dragged, 30); };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-  return { reset() { vb = [...VB]; set(); }, zoom };
+  let home = [...VB];
+  return { reset() { vb = [...home]; set(); }, zoom, view(x, y, w, h) { home = [x, y, w, h]; vb = [...home]; set(); } };
 }
