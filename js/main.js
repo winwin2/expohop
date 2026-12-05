@@ -1,6 +1,6 @@
 // ExpoHop — router, home, car list, car page, search, lightbox.
 import { $, $$, esc, fmt, short, toast, safeUrl, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, installment, tco, TCO_LABEL } from './util.js';
-import { PICK, fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
+import { trackVisit, PICK, fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
 import * as more from './more.js';
 
 const view = $('#view');
@@ -14,6 +14,7 @@ window.navigation?.addEventListener('navigate', e => { navType = e.navigationTyp
     $('#dataStamp').textContent = 'อัปเดตข้อมูล ' + new Date(S.data.generatedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
     bindCardActions();
     bindGlobal();
+    trackVisit();
     route();
     addEventListener('hashchange', route);
     if ('serviceWorker' in navigator && !/claude|anthropic|localhost/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
@@ -30,7 +31,7 @@ function route() {
   document.body.classList.toggle('on-hero', h === 'home');
   const nav = /^(car|brand)-/.test(h) || h === 'brands' ? 'cars' : h === 'quiz' || h === 'info' || h.startsWith('mine') ? 'home' : h;
   $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  const R = { home, cars, plan: more.plan, map: more.map, compare: more.compare, deals: more.deals, brands: more.brands, quiz: more.quiz, info: more.info };
+  const R = { home, cars, plan: more.plan, map: more.map, compare: more.compare, deals: more.deals, brands: more.brands, quiz: more.quiz, info: more.info, stats: more.stats };
   let out;
   try {
     if (h.startsWith('car-') && S.byId[h.slice(4)]) out = detail(S.byId[h.slice(4)]);
@@ -70,15 +71,15 @@ function home() {
     ['compare', 'compare', 'เทียบรถ', 'เลือกได้สูงสุด 4 คัน เทียบราคา สเปค และค่าใช้จ่าย'],
     ['plan', 'plan', 'วางแผนเดินงาน', 'ใส่งบ แล้วรับลำดับบูธที่ควรไปพร้อมแผนที่'],
     ['map', 'map', 'แผนที่บูธ', 'ดูว่าแต่ละแบรนด์อยู่ตรงไหนของฮอลล์'],
-    ['quiz', 'quiz', 'ช่วยเลือกรถ', 'ตอบ 5 ข้อ ได้รุ่นที่เหมาะกับการใช้งานของคุณ']
+    ['quiz', 'quiz', 'ตอบละเอียด 5 ข้อ', 'ให้ระบบถามลึกขึ้นเรื่องการใช้งานและการชาร์จ']
   ];
   view.innerHTML = `
   <section class="hero">
     <div class="hero-bg"><img src="img/ui/hero-b.webp" alt="" fetchpriority="high"></div>
     <div class="hero-in">
       <p class="live"><i></i>Motor Expo 2026 · 2–13 ธ.ค. · IMPACT Challenger 1–3${days > 0 ? ` · เหลืออีก ${days} วัน` : ''}</p>
-      <h1 class="display">ตอบ 3 ข้อ<br>ได้รถที่ใช่พร้อมราคาโปร</h1>
-      <p class="lede">คัดจากรถ ${fmt(ms.length)} รุ่น ${nBrands} แบรนด์ในงาน ออกมาเป็นโบรชัวร์ส่วนตัวของคุณ พร้อมแผนที่เดินไปดู ใช้ฟรี</p>
+      <h1 class="display">ให้ AI ช่วยเลือกรถ<br>ที่เหมาะกับคุณ</h1>
+      <p class="lede">คัดจากรถ ${fmt(ms.length)} รุ่น ${nBrands} แบรนด์ในงาน ออกมาเป็นโบรชัวร์ส่วนตัวพร้อมราคาโปรและแผนที่เดินไปดู แค่ตอบ 3 ข้อ ใช้ฟรี</p>
       <div class="pick" id="pick"></div>
       <button class="hsearch" id="hs" type="button">${ic('search')}<span>รู้รุ่นที่อยากดูแล้ว? ค้นหารุ่นหรือแบรนด์</span></button>
     </div>

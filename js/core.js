@@ -216,3 +216,17 @@ export function warrantyHTML(w) {
   ${w.notes ? `<p class="small muted" style="margin-top:8px">${esc(w.notes)}</p>` : ''}${w.source ? `<a class="small" href="${esc(safeUrl(w.source))}" target="_blank" rel="noopener">ที่มา</a>` : ''}`;
 }
 
+
+// ---------- anonymous visit counters (no cookies, no personal data; production hosts only) ----------
+const CNT = 'https://abacus.jasoncameron.dev', NS = 'expohop';
+const LIVE = /(^|.)github.io$|(^|.)expohop.com$/.test(location.hostname);
+export const dayKey = (d = new Date()) => 'd' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+export function track(key) { if (LIVE) fetch(CNT + '/hit/' + NS + '/' + key).catch(() => { }); }
+export async function count(key) { try { const j = await (await fetch(CNT + '/get/' + NS + '/' + key)).json(); return j.value || 0; } catch { return 0; } }
+export function trackVisit() {
+  try {
+    if (sessionStorage.getItem('xh:s')) return; sessionStorage.setItem('xh:s', '1');
+    track('visits'); track(dayKey());
+    if (!localStorage.getItem('xh:u')) { localStorage.setItem('xh:u', '1'); track('uniq'); }
+  } catch { }
+}

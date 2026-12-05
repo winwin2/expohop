@@ -453,3 +453,14 @@ h2{font-size:clamp(22px,2.6vw,32px)}
 @media(max-width:900px){.bro-list{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.bro-car{grid-template-columns:minmax(0,1fr)}}
 @media print{.top,.nav,.foot,.noprint,.back,.maptools,.toast{display:none!important}body{padding:0}.band{padding:8px 0}.bro-car{break-inside:avoid}}
+
+/* ===== v5: ai box, priority chips, stats ===== */
+.prio{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}
+.prio b{font-size:14.5px}
+.prio .pill{display:inline-flex;align-items:center;text-decoration:none}
+.aibox{border:1.5px solid var(--ink);background:var(--bg)}
+.aibox h3{display:flex;align-items:center;gap:8px;justify-content:flex-start}
+.aibox h3::before{content:"AI";font:800 12px/1 var(--fd);background:var(--acc);color:#0b0b0c;padding:5px 7px;border-radius:7px}
+.aibox ul{padding-left:20px}.aibox li{margin:6px 0}
+.srow{display:grid;grid-template-columns:76px minmax(0,1fr) 56px;gap:12px;align-items:center;padding:6px 0;font-size:14.5px}
+.srow b{text-align:right}
