@@ -1,6 +1,6 @@
 // ExpoHop — router, home, car list, car page, search, lightbox.
 import { $, $$, esc, fmt, short, toast, safeUrl, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, installment, tco, TCO_LABEL } from './util.js';
-import { fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
+import { PICK, fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
 import * as more from './more.js';
 
 const view = $('#view');
@@ -28,13 +28,14 @@ function route() {
   if (lastHash != null) scrollPos[lastHash] = scrollY;
   try { cleanup?.(); } catch { } cleanup = null;
   document.body.classList.toggle('on-hero', h === 'home');
-  const nav = /^(car|brand)-/.test(h) || h === 'brands' ? 'cars' : h === 'quiz' || h === 'info' ? 'home' : h;
+  const nav = /^(car|brand)-/.test(h) || h === 'brands' ? 'cars' : h === 'quiz' || h === 'info' || h.startsWith('mine') ? 'home' : h;
   $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const R = { home, cars, plan: more.plan, map: more.map, compare: more.compare, deals: more.deals, brands: more.brands, quiz: more.quiz, info: more.info };
   let out;
   try {
     if (h.startsWith('car-') && S.byId[h.slice(4)]) out = detail(S.byId[h.slice(4)]);
     else if (h.startsWith('brand-') && S.brands[h.slice(6)]) out = more.brandPage(S.brands[h.slice(6)]);
+    else if (h.startsWith('mine')) out = more.mine(h);
     else out = (R[h] || home)();
   } catch (e) {
     console.error(e);
@@ -76,14 +77,14 @@ function home() {
     <div class="hero-bg"><img src="img/ui/hero-b.webp" alt="" fetchpriority="high"></div>
     <div class="hero-in">
       <p class="live"><i></i>Motor Expo 2026 · 2–13 ธ.ค. · IMPACT Challenger 1–3${days > 0 ? ` · เหลืออีก ${days} วัน` : ''}</p>
-      <h1 class="display">ดูราคาโปรทุกบูธ<br>ก่อนไปเดินงาน</h1>
-      <p class="lede">รวมรถ ${fmt(ms.length)} รุ่นจาก ${nBrands} แบรนด์ ราคาปกติเทียบราคาในงาน สเปค การรับประกัน และแผนที่บูธ ใช้ฟรี</p>
-      <button class="hsearch" id="hs" type="button">${ic('search')}<span>ค้นหารุ่นหรือแบรนด์ เช่น Yaris, BYD, กระบะ</span></button>
-      <div class="hbands"><b>หรือเลือกงบของคุณ</b><div class="pills">${BANDS.map(([k, n]) => `<button class="pill" data-band="${k}" type="button">${n}</button>`).join('')}</div></div>
+      <h1 class="display">ตอบ 3 ข้อ<br>ได้รถที่ใช่พร้อมราคาโปร</h1>
+      <p class="lede">คัดจากรถ ${fmt(ms.length)} รุ่น ${nBrands} แบรนด์ในงาน ออกมาเป็นโบรชัวร์ส่วนตัวของคุณ พร้อมแผนที่เดินไปดู ใช้ฟรี</p>
+      <div class="pick" id="pick"></div>
+      <button class="hsearch" id="hs" type="button">${ic('search')}<span>รู้รุ่นที่อยากดูแล้ว? ค้นหารุ่นหรือแบรนด์</span></button>
     </div>
   </section>
   <section class="band"><div class="wrap">
-    <h2>เริ่มจากตรงไหนดี</h2>
+    <h2>หรือเลือกดูเอง</h2>
     <div class="acts6">${ACTS.map(([k, href, t, d]) => `<a class="act" href="#${href}"><span class="aic">${ic(k)}</span><b>${t}</b><span>${d}</span></a>`).join('')}</div>
   </div></section>
   <section class="band nt"><div class="wrap">
@@ -97,6 +98,15 @@ function home() {
   </div></section>
   <section class="band nt"><div class="wrap"><div class="panel infobox"><div><h3>ข้อมูลงาน</h3><p>2–13 ธันวาคม 2569 · IMPACT Challenger 1–3 เมืองทองธานี<br>จันทร์–ศุกร์ 12:00–22:00 · เสาร์–อาทิตย์และวันหยุด 11:00–22:00</p></div><a class="btn ghost" href="#info">การเดินทาง บัตร และคำถามที่ควรถามเซลส์</a></div></div></section>`;
   $('#hs').addEventListener('click', () => $('#openSearch').click());
+  const ans = {}; let step = 0;
+  const drawPick = () => {
+    const s = PICK[step];
+    $('#pick').innerHTML = `<div class="pick-top"><span class="pick-n">ข้อ ${step + 1} จาก ${PICK.length}</span><div class="pick-steps">${PICK.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="pick-back" type="button" id="pkb">‹ ย้อนกลับ</button>' : ''}</div>
+      <p class="pick-q">${s.q}</p><div class="pick-opts n${s.o.length}">${s.o.map(([k, t, d]) => `<button class="popt" type="button" data-k="${k}"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</button>`).join('')}</div>`;
+    $('#pkb')?.addEventListener('click', () => { step--; drawPick(); });
+    $$('.popt', view).forEach(b => b.addEventListener('click', () => { ans[s.k] = b.dataset.k; if (++step < PICK.length) drawPick(); else location.hash = `mine-${ans.pt}-${ans.band}-${ans.use}`; }));
+  };
+  drawPick();
   $$('[data-band]', view).forEach(b => b.addEventListener('click', () => { S.f = { ...F0, band: b.dataset.band }; S.fLimit = 48; location.hash = 'cars'; }));
   $$('.ty', view).forEach(a => a.addEventListener('click', () => { S.f = { ...F0, body: [a.dataset.type] }; S.fLimit = 48; }));
   $$('[data-reset]', view).forEach(a => a.addEventListener('click', () => { S.f = { ...F0 }; S.fLimit = 48; }));

@@ -1,6 +1,6 @@
 // Compare, route planner, map, deals, brands, quiz, info.
 import { $, $$, esc, fmt, baht, short, clamp, store, toast, safeUrl, PT, PT_GROUP, PT_COLOR, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, energyYear, installment, tco, DEFAULTS } from './util.js';
-import { BANDS, fullName, S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
+import { PICK, F0, BANDS, fullName, S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
 import { planTour, PX_PER_M } from './route.js';
 const view = () => $('#view');
 const PTG = [['น้ำมัน', ['ICE', 'DIESEL']], ['ไฮบริด', ['HEV', 'MHEV']], ['ปลั๊กอินไฮบริด', ['PHEV', 'EREV']], ['ไฟฟ้า', ['BEV']]];
@@ -371,4 +371,79 @@ export function info() {
    <p class="small muted">อัปเดตล่าสุด ${esc(new Date(S.data.generatedAt).toLocaleString('th-TH'))} · ${S.models.length} รุ่น ${S.models.reduce((s, m) => s + m.variants.length, 0)} รุ่นย่อย ${S.models.reduce((s, m) => s + m.images.length, 0)} ภาพ</p></div>
   </div></section>`;
   v.querySelectorAll('#assume input').forEach(i => i.addEventListener('change', () => { o[i.dataset.k] = +i.value; saveOpts(); info(); toast('บันทึกสมมติฐานแล้ว'); }));
+}
+
+// ================= PERSONAL PAGE ("โบรชัวร์ของคุณ") =================
+export function mine(h) {
+  const v = view(), [, pt = 'any', band = 'any', use = 'any'] = h.split('-');
+  const PTS = { ice: ['ICE', 'DIESEL'], hy: ['HEV', 'MHEV', 'PHEV', 'EREV'], ev: ['BEV'] }[pt];
+  const B = BANDS.find(b => b[0] === band);
+  const U = { city: { b: ['hatchback', 'sedan', 'suv'] }, fam5: { b: ['suv', 'sedan', 'wagon', 'hatchback'], seats: 5 }, fam7: { b: ['mpv', 'ppv', 'suv', 'van'], seats: 7 }, work: { b: ['pickup', 'ppv', 'van', 'truck'] }, fun: { b: ['coupe', 'convertible', 'sedan', 'hatchback'] } }[use];
+  const label = k => { for (const s of PICK) { const o = s.o.find(x => x[0] === k); if (o) return o[1]; } return null; };
+  const tags = [pt !== 'any' && label(pt), band !== 'any' && B?.[1], use !== 'any' && label(use)].filter(Boolean);
+  const o = S.opts, all = [];
+  for (const m of S.models) {
+    if (m.status === 'concept' || !m.variants.length) continue;
+    if (U && !U.b.includes(m.bodyType)) continue;
+    const vs = m.variants.filter(x => { const p = vPrice(x); return p && (!PTS || PTS.includes(x.powertrain)) && (!B || (p > B[2] && p <= B[3])) && (!U?.seats || (x.specs.seats || 5) >= U.seats); });
+    if (!vs.length) continue;
+    const x = vs.reduce((a, y) => (y.discount || 0) > (a.discount || 0) || ((y.discount || 0) === (a.discount || 0) && vPrice(y) < vPrice(a)) ? y : a), p = vPrice(x), s = x.specs, w = m.warranty || {};
+    let sc = (x.discount && x.priceList ? Math.min(3, x.discount / x.priceList * 12) : 0) + (x.freeIns ? .6 : 0) + (m.atShow ? .5 : 0) + (m.images.length ? .8 : 0) + Math.min(1, (w.vehicleYears || 0) / 8) + (s.powerHp ? .2 : 0);
+    if (use === 'city' && s.lengthMm) sc += s.lengthMm < 4300 ? .8 : s.lengthMm < 4600 ? .3 : -.5;
+    if (use === 'fun' && s.powerHp) sc += Math.min(1.5, s.powerHp / 300);
+    if (use === 'fam7' && (s.seats || 0) >= 7) sc += .6;
+    const why = [];
+    if (x.discount) why.push(`ลดเงินสด ${fmt(x.discount)} บาทในงาน`);
+    if (x.freeIns) why.push(`แถมประกันชั้น 1 ฟรี ${x.freeIns} ปี`);
+    if (x.powertrain === 'BEV' && s.rangeKm) why.push(`วิ่งได้ ${fmt(s.rangeKm)} กม. ต่อชาร์จ`);
+    if (s.fuelKmL) why.push(`ประหยัดน้ำมัน ${s.fuelKmL} กม./ลิตร`);
+    if (w.batteryLifetime) why.push('รับประกันแบตเตอรี่ตลอดอายุการใช้งาน'); else if (w.vehicleYears) why.push(`รับประกันตัวรถ ${w.vehicleYears} ปี`);
+    if ((s.seats || 0) >= 7) why.push(`${s.seats} ที่นั่ง`);
+    if (m.newAtShow) why.push('เปิดตัวใหม่ในงานนี้');
+    all.push({ m, x, p, sc, why });
+  }
+  all.sort((a, b) => b.sc - a.sc);
+  const per = {}, top = all.filter(r => (per[r.m.brandId] = (per[r.m.brandId] || 0) + 1) <= 2).slice(0, 6);
+  const head = `<a class="back" href="#home">‹ ตอบคำถามใหม่</a>
+    <p class="bro-k">โบรชัวร์ของคุณ · Motor Expo 2026</p>
+    <h1>${top.length ? `${top.length} คันที่เข้ากับคุณที่สุด` : 'ยังไม่มีรุ่นที่ตรงทุกข้อ'}</h1>
+    <div class="row" style="margin-bottom:18px">${tags.map(t => `<span class="chip on">${esc(t)}</span>`).join('') || '<span class="chip on">ทุกแบบ ทุกงบ</span>'}<span class="muted small">คัดจาก ${fmt(S.models.length)} รุ่นในงาน เข้าเงื่อนไข ${fmt(all.length)} รุ่น</span></div>`;
+  if (!top.length) {
+    v.innerHTML = `<section class="band"><div class="wrap">${head}<p class="muted">ลองขยายงบ หรือเลือก "ยังไม่แน่ใจ" ในบางข้อ</p><div class="row"><a class="btn" href="#home">ตอบใหม่</a><a class="btn ghost" href="#cars">ดูรถทั้งหมด</a></div></div></section>`;
+    return;
+  }
+  const t3 = top.slice(0, 3);
+  const cmpRow = (lab, f) => `<tr><td>${lab}</td>${t3.map(r => `<td class="n">${f(r)}</td>`).join('')}</tr>`;
+  const ids = [...new Set(top.map(r => S.boothOf[r.m.brandId]))], tour = ids.length ? planTour(ids, 'E2') : null;
+  const stops = {}; tour?.order.forEach((id, i) => stops[id] = i + 1);
+  const mins = tour ? Math.round(tour.meters / 55 + tour.order.length * 8) : 0;
+  v.innerHTML = `<section class="band"><div class="wrap bro">${head}
+    <div class="bro-list">${top.map((r, i) => { const off = r.x.net && r.x.priceList && r.x.net < r.x.priceList, b = brandOf(r.m); return `<article class="bro-car">
+      <a class="ph" href="#car-${esc(r.m.id)}" aria-label="${esc(fullName(r.m))}">${imgTag(r.m)}<span class="rank">${i + 1}</span></a>
+      <div><div class="meta"><span class="bn">${esc(b.name)}</span>${boothChip(b)}${ptChip(r.x.powertrain)}</div>
+        <a class="nm" href="#car-${esc(r.m.id)}">${esc(r.m.name)}</a><div class="small muted">รุ่นย่อย ${esc(r.x.name)}</div>
+        <div class="pr"><span class="${off ? 'now' : 'list'} price">${fmt(r.p)}</span>${off ? `<span class="was price">${fmt(r.x.priceList)}</span>` : ''}<span class="sub">บาท · ผ่อนประมาณ ${fmt(installment(r.p, o.down, o.loanYears, o.rate))}/เดือน</span></div>
+        <ul class="why">${r.why.slice(0, 4).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+        <div class="row"><a class="btn sm" href="#car-${esc(r.m.id)}">ดูรายละเอียด</a><button class="btn ghost sm" type="button" data-fav="${esc(r.m.id)}" aria-pressed="${S.fav.has(r.m.id)}">♡ บันทึก</button></div></div></article>`; }).join('')}</div>
+    ${t3.length > 1 ? `<h2 style="margin-top:28px">เทียบ ${t3.length} อันดับแรก</h2><div class="panel"><div class="scroll"><table class="minicmp"><thead><tr><th></th>${t3.map(r => `<th class="n">${esc(r.m.name)}</th>`).join('')}</tr></thead><tbody>
+      ${cmpRow('ราคาในงาน', r => fmt(r.p))}${cmpRow('ผ่อนต่อเดือน (ประมาณ)', r => fmt(installment(r.p, o.down, o.loanYears, o.rate)))}
+      ${cmpRow('ค่าพลังงานต่อเดือน', r => { const t = tco(r.x, r.m, o); return t ? fmt(t.parts.energy / o.years / 12) : '–'; })}
+      ${cmpRow('รับประกันตัวรถ', r => r.m.warranty?.vehicleYears ? r.m.warranty.vehicleYears + ' ปี' : '–')}${cmpRow('ประกันชั้น 1 ฟรี', r => r.x.freeIns ? r.x.freeIns + ' ปี' : '–')}${cmpRow('บูธ', r => esc(brandOf(r.m).booth))}
+      </tbody></table></div><button class="btn ghost sm" type="button" id="bcmp" style="margin-top:12px">เทียบแบบละเอียดทุกสเปค</button></div>` : ''}
+    <h2 style="margin-top:28px">เส้นทางเดินไปดูรถเหล่านี้</h2>
+    <p class="muted">${tour ? `${tour.order.length} บูธ เดินประมาณ ${fmt(tour.meters)} เมตร ใช้เวลาราว ${mins >= 60 ? Math.floor(mins / 60) + ' ชม. ' + (mins % 60) + ' นาที' : mins + ' นาที'} เริ่มจากทางเข้า Challenger 1` : ''}</p>
+    <div id="bmap"></div>
+    <ol class="bro-stops">${(tour?.order || []).map(id => { const g = S.mapBooths.find(b => b.id === id); return `<li><b>${esc(g?.label || '')}</b> <span class="muted">บูธ ${esc(g?.booth || '')}</span> — ${top.filter(r => S.boothOf[r.m.brandId] === id).map(r => esc(r.m.name)).join(', ')}</li>`; }).join('')}</ol>
+    <div class="row noprint" style="margin-top:22px"><button class="btn" type="button" id="bcopy">คัดลอกไปส่งใน LINE</button><button class="btn ghost" type="button" id="bprint">พิมพ์ / บันทึกเป็น PDF</button><button class="btn ghost" type="button" id="ball">ดูทั้งหมด ${fmt(all.length)} รุ่นที่เข้าเงื่อนไข</button><a class="btn ghost" href="#quiz">ตอบละเอียดขึ้นอีก 5 ข้อ</a></div>
+    <p class="small muted" style="margin-top:14px">จัดอันดับจากส่วนลดในงาน ของแถม การรับประกัน และความเข้ากับคำตอบของคุณ ไม่มีค่ายใดจ่ายเงินเพื่อให้ติดอันดับ โปรเปลี่ยนได้ทุกวัน ยืนยันกับเซลส์ที่บูธอีกครั้ง</p>
+  </div></section>`;
+  const map = mountMap($('#bmap'), { route: tour, stops, startGate: 'E2', height: Math.round(Math.min(440, Math.max(300, $('#bmap').clientWidth / 2.9))), onPick: id => S.brands[id] && (location.hash = 'brand-' + id) });
+  $('#bcmp')?.addEventListener('click', () => { S.cmp = t3.map(r => ({ m: r.m.id, v: r.m.variants.indexOf(r.x) })); saveCmp(); location.hash = 'compare'; });
+  $('#bprint').addEventListener('click', () => window.print());
+  $('#ball').addEventListener('click', () => { S.f = { ...F0, band: B ? band : '', pts: { ice: ['น้ำมัน'], hy: ['ไฮบริด', 'ปลั๊กอินไฮบริด'], ev: ['ไฟฟ้า'] }[pt] || [], body: U ? U.b.filter(k => S.models.some(m => m.bodyType === k)) : [], seats: U?.seats === 7 ? 7 : 0 }; S.fLimit = 48; location.hash = 'cars'; });
+  $('#bcopy').addEventListener('click', async () => {
+    const txt = `รถที่เข้ากับฉันที่ Motor Expo 2026${tags.length ? ' (' + tags.join(' · ') + ')' : ''}\n` + top.map((r, i) => `${i + 1}. ${fullName(r.m)} ${fmt(r.p)} บาท · บูธ ${brandOf(r.m).booth}`).join('\n') + `\nดูรายละเอียด: ${location.href}`;
+    try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว วางใน LINE ได้เลย'); } catch { toast('คัดลอกไม่ได้บนอุปกรณ์นี้'); }
+  });
+  return () => map.destroy();
 }
