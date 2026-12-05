@@ -9,7 +9,7 @@ export const S = {
   vsel: {}, focusBrand: null, planPreset: null
 };
 export const BANDS = [['b1', 'ไม่เกิน 5 แสน', 0, 500000], ['b2', '5–8 แสน', 500000, 800000], ['b3', '8 แสน–1.2 ล้าน', 800000, 1200000], ['b4', '1.2–2 ล้าน', 1200000, 2000000], ['b5', '2–4 ล้าน', 2000000, 4000000], ['b6', '4 ล้านขึ้นไป', 4000000, Infinity]];
-export const F0 = { q: '', band: '', body: [], pts: [], brand: '', seats: 0, promo: false, sort: 'price' };
+export const F0 = { q: '', band: '', body: [], pts: [], brand: '', seats: 0, promo: false, sort: 'price', ids: null };
 S.f = { ...F0 }; S.fLimit = 48;
 export const PICK = [
   { k: 'pt', q: 'สนใจรถพลังงานแบบไหน', o: [['ice', 'น้ำมัน', 'เบนซิน / ดีเซล'], ['hy', 'ไฮบริด', 'รวมปลั๊กอินไฮบริด'], ['ev', 'ไฟฟ้า 100%', 'ชาร์จไฟ ไม่ใช้น้ำมัน'], ['any', 'ยังไม่แน่ใจ', 'ดูทุกแบบ']] },
@@ -101,13 +101,13 @@ export function card(m, range) {
   return `<article class="card">
   <a class="ph" href="#car-${esc(m.id)}" tabindex="-1" aria-hidden="true">${imgTag(m)}</a>
   <div class="tags">${m.maxDisc > 0 ? `<span class="tag">ลด ${short(m.maxDisc)}</span>` : ''}${m.newAtShow ? '<span class="tag k">ใหม่ในงาน</span>' : ''}</div>
-  <div class="acts"><button class="ib" type="button" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}" aria-label="บันทึก ${esc(m.name)}" title="บันทึกไว้ดูในงาน">${ICON.heart}</button><button class="ib" type="button" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}" aria-label="เพิ่มเข้าเทียบ ${esc(m.name)}" title="เพิ่มเข้าเทียบ">${ICON.cmp}</button></div>
   <div class="bd">
     <div class="meta"><span class="bn">${esc(b.name)}</span>${boothChip(b)}</div>
-    <a class="nm" href="#car-${esc(m.id)}">${esc(m.name)}</a>
+    <a class="nm" href="#car-${esc(m.id)}">${esc(shortName(m))}</a>
     <div class="meta">${m.pts.map(ptChip).join('')}<span>${esc(BODY[m.bodyType] || m.bodyType)}${seats ? ' · ' + seats + ' ที่นั่ง' : ''}</span></div>
     ${price}
     ${sub ? `<div class="sub">${sub}</div>` : ''}
+    <div class="cacts"><button type="button" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}">+ เทียบ</button><button type="button" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}">♡ บันทึก</button></div>
   </div></article>`;
 }
 export const ICONS = ICON;
@@ -134,7 +134,7 @@ export function bindCardActions(rerender) {
 
 /** Map widget with 2D/3D toggle. Returns {update(o)}. */
 export function mountMap(host, o) {
-  host.innerHTML = `<div class="fig" style="min-height:${o.height || 380}px"><div class="maptools"><button data-m="l" aria-label="เลื่อนแผนที่ไปทางซ้าย">‹</button><button data-m="r" aria-label="เลื่อนแผนที่ไปทางขวา">›</button><button data-m="2d" aria-pressed="true">2D</button><button data-m="3d" aria-pressed="false">3D</button><button data-m="reset" aria-label="รีเซ็ตมุมมอง">⟲</button></div><div class="mapbox" style="position:absolute;inset:0"></div></div>`;
+  host.innerHTML = `<div class="fig" style="min-height:${o.height || 380}px"><div class="maptools"><button data-m="l" aria-label="เลื่อนแผนที่ไปทางซ้าย">‹</button><button data-m="r" aria-label="เลื่อนแผนที่ไปทางขวา">›</button><button data-m="2d" aria-pressed="true">2D</button><button data-m="3d" aria-pressed="false">3D</button><button data-m="reset" aria-label="รีเซ็ตมุมมอง">⟲</button></div><div class="mapbox" style="position:absolute;inset:0"></div></div><p class="small muted maphint">ลากแผนที่ หรือกดลูกศร ‹ › เพื่อดูบูธด้านข้าง</p>`;
   const box = host.querySelector('.mapbox'); let mode = '2d', cur = o, pz = null, m3 = null;
   const pick = id => { if (!host.querySelector('svg')?.dataset.dragged) o.onPick?.(id); };
   const draw2d = () => {
@@ -229,4 +229,25 @@ export function trackVisit() {
     track('visits'); track(dayKey());
     if (!localStorage.getItem('xh:u')) { localStorage.setItem('xh:u', '1'); track('uniq'); }
   } catch { }
+}
+
+// ---------- shared helpers added after the UX audit ----------
+export const shortName = m => { const b = brandOf(m).name; const n = m.name.toLowerCase().startsWith(b.toLowerCase() + ' ') ? m.name.slice(b.length + 1) : m.name; return n || m.name; };
+const SYN = { BEV: 'รถไฟฟ้า ไฟฟ้า อีวี ev bev', HEV: 'ไฮบริด hybrid hev', MHEV: 'ไมลด์ไฮบริด ไฮบริด hybrid', PHEV: 'ปลั๊กอินไฮบริด ปลั๊กอิน ไฮบริด plug-in phev', EREV: 'ปลั๊กอิน ไฟฟ้า erev reev', DIESEL: 'ดีเซล diesel น้ำมัน', ICE: 'เบนซิน น้ำมัน' };
+const BSYN = { pickup: 'กระบะ ปิกอัพ pickup', suv: 'suv เอสยูวี อเนกประสงค์', sedan: 'ซีดาน เก๋ง sedan', hatchback: 'แฮทช์แบ็ก hatchback 5 ประตู', mpv: 'mpv 7 ที่นั่ง ครอบครัว', ppv: 'ppv 7 ที่นั่ง', van: 'รถตู้ van', coupe: 'สปอร์ต คูเป้ coupe', convertible: 'เปิดประทุน', wagon: 'แวกอน', truck: 'รถบรรทุก' };
+const stext = new Map();
+export function matchQ(m, q) {
+  let t = stext.get(m.id);
+  if (!t) { const b = S.brands[m.brandId]; t = [b.name, b.nameTh, m.name, m.nameTh, m.segment, BODY[m.bodyType], BSYN[m.bodyType], ...m.pts.map(p => SYN[p])].filter(Boolean).join(' ').toLowerCase(); stext.set(m.id, t); }
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => t.includes(w));
+}
+export const PICK_USE = { city: { b: ['hatchback', 'sedan', 'suv'] }, fam5: { b: ['suv', 'sedan', 'wagon', 'hatchback'], seats: 5 }, fam7: { b: ['mpv', 'ppv', 'suv', 'van'], seats: 7 }, work: { b: ['pickup', 'ppv', 'van', 'truck'] }, fun: { b: ['coupe', 'convertible', 'sedan', 'hatchback'] } };
+export function pickCount(a) {
+  const PTS = { ice: ['ICE', 'DIESEL'], hy: ['HEV', 'MHEV', 'PHEV', 'EREV'], ev: ['BEV'] }[a.pt], B = BANDS.find(b => b[0] === a.band), U = PICK_USE[a.use];
+  let n = 0;
+  for (const m of S.models) {
+    if (m.status === 'concept' || !m.variants.length || (U && !U.b.includes(m.bodyType))) continue;
+    if (m.variants.some(x => { const p = x.net ?? x.priceList; return p && (!PTS || PTS.includes(x.powertrain)) && (!B || (p > B[2] && p <= B[3])) && (!U?.seats || (x.specs.seats || 5) >= U.seats); })) n++;
+  }
+  return n;
 }

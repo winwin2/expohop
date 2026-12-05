@@ -464,3 +464,33 @@ h2{font-size:clamp(22px,2.6vw,32px)}
 .aibox ul{padding-left:20px}.aibox li{margin:6px 0}
 .srow{display:grid;grid-template-columns:76px minmax(0,1fr) 56px;gap:12px;align-items:center;padding:6px 0;font-size:14.5px}
 .srow b{text-align:right}
+
+/* ===== v6: audit fixes ===== */
+@media(max-width:900px){.nav a{position:relative}.nav a i{position:absolute;top:2px;left:calc(50% + 8px);margin:0}}
+.popt:disabled{opacity:.45;cursor:not-allowed;transform:none!important;background:#f4f4f1;border-color:#dcdcd7}
+.cacts{display:flex;gap:8px;margin-top:10px;position:relative;z-index:2}
+.cacts button{flex:1;min-height:42px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600}
+.cacts button:hover{border-color:var(--ink)}
+.cacts button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.lead-price{font-size:17px;margin:-2px 0 14px}
+.lead-price b{font:800 24px var(--fd);color:var(--acc-ink)}
+.flabel{font-size:14px;color:var(--mut);font-weight:600;margin-right:4px}
+.scrollhint,.maphint{display:none}
+@media(max-width:900px){.maphint{display:block;margin:6px 0 0}}
+@media(max-width:600px){
+  .scrollhint{display:block;margin:8px 0 0}
+  .minicmp{min-width:470px}
+  .minicmp td:first-child,.minicmp th:first-child{position:sticky;left:0;background:var(--soft);min-width:96px;max-width:112px;white-space:normal}
+  .cmp th:first-child,.cmp td:first-child{min-width:92px;max-width:104px;white-space:normal;font-size:12.5px}
+  .cmp thead th{min-width:148px}
+  #vt tr{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center}
+  #vt td{padding:0!important}
+  #vt td::before{display:none}
+  #vt td:nth-child(1){grid-column:1}
+  #vt td:nth-child(2){grid-column:2;justify-self:end}
+  #vt td:nth-child(3){grid-column:1;color:var(--mut);font-size:13.5px;text-align:left}
+  #vt td:nth-child(3)::before{display:inline;float:none;width:auto;margin:0;content:"ราคาปกติ "}
+  #vt td:nth-child(4){grid-column:2;justify-self:end;text-align:right}
+  #dt td[data-l="โปร"]{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;padding-inline-start:0}
+  #dt td[data-l="โปร"]::before{display:none}
+}

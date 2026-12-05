@@ -30,7 +30,7 @@ export const ADAS = {
   RCTA: 'เตือนรถตัดหลัง', '360CAM': 'กล้อง 360°', AUTOPARK: 'จอดอัตโนมัติ', HUD: 'Head-up display'
 };
 export const ptChip = p => `<span class="pt pt-${esc(p)}">${esc(PT[p] || p)}</span>`;
-export const boothChip = b => b ? `<a class="booth h${esc(b.hall)}" href="#map" data-booth="${esc(b.brandId)}" title="Challenger ${esc(b.hall)}">${esc(b.booth)} · ฮอลล์ ${esc(b.hall)}</a>` : '';
+export const boothChip = b => b ? `<a class="booth h${esc(b.hall)}" href="#map" data-booth="${esc(b.id)}" title="Challenger ${esc(b.hall)}">${esc(b.booth)} · ฮอลล์ ${esc(b.hall)}</a>` : '';
 
 // ---------- costs (estimates, labelled as such in the UI) ----------
 export const DEFAULTS = { kmYear: 20000, petrol: 35, diesel: 32, elec: 4.5, years: 5, down: 25, loanYears: 5, rate: 2.49 };

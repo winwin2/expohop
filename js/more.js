@@ -1,6 +1,6 @@
 // Compare, route planner, map, deals, brands, quiz, info.
 import { $, $$, esc, fmt, baht, short, clamp, store, toast, safeUrl, PT, PT_GROUP, PT_COLOR, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, energyYear, installment, tco, DEFAULTS } from './util.js';
-import { track, count, dayKey, PICK, F0, BANDS, fullName, S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
+import { shortName, track, count, dayKey, PICK, F0, BANDS, fullName, S, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, mountMap, SPEC_ROWS, specVal, specText, saveCmp, saveOpts, budgetFromSlider, sliderFromBudget, warrantyHTML } from './core.js';
 import { planTour, PX_PER_M } from './route.js';
 const view = () => $('#view');
 const PTG = [['น้ำมัน', ['ICE', 'DIESEL']], ['ไฮบริด', ['HEV', 'MHEV']], ['ปลั๊กอินไฮบริด', ['PHEV', 'EREV']], ['ไฟฟ้า', ['BEV']]];
@@ -15,7 +15,7 @@ export function compare() {
     const it = items();
     v.innerHTML = `<section class="band"><div class="wrap">
       <div class="sec-h"><h1 style="margin:0">เทียบรถ</h1><span class="muted">${it.length}/4 คัน · ตัวเลขสีเขียวคือดีที่สุดในแถว</span></div>
-      <div class="row" style="margin-bottom:14px;position:relative"><input class="inp" id="cadd" type="search" placeholder="พิมพ์ชื่อรุ่นเพื่อเพิ่มรถเข้าเทียบ" style="max-width:420px"${it.length >= 4 ? ' disabled' : ''}><div id="caddr" class="qres panel" style="position:absolute;top:50px;left:0;z-index:5;width:min(420px,100%);padding:4px;display:none"></div>
+      <div class="row" style="margin-bottom:14px;position:relative"><input class="inp" id="cadd" type="search" placeholder="${it.length >= 4 ? 'เทียบครบ 4 คันแล้ว เอาคันอื่นออกก่อน' : 'พิมพ์ชื่อรุ่นเพื่อเพิ่มรถเข้าเทียบ'}" style="max-width:420px"${it.length >= 4 ? ' disabled' : ''}><div id="caddr" class="qres panel" style="position:absolute;top:50px;left:0;z-index:5;width:min(420px,100%);padding:4px;display:none"></div>
       ${S.fav.size ? `<button class="btn ghost sm" id="cfav">เพิ่มจากรายการที่บันทึก (${S.fav.size})</button>` : ''}${it.length ? '<button class="btn ghost sm" id="cclr">ล้างทั้งหมด</button>' : ''}</div>
       ${!it.length ? `<p class="empty">ยังไม่มีรถในการเทียบ กด <b>เทียบ</b> บนการ์ดรถ หรือพิมพ์ชื่อรุ่นด้านบน</p>` : summary(it) + `<div class="scroll"><table class="cmp">${head(it)}${body(it)}</table></div>`}
     </div></section>`;
@@ -221,7 +221,7 @@ export function map() {
   const panel = id => {
     const g = S.mapBooths.find(b => b.id === id), ex = S.extras.find(e => e.id === id);
     if (!g && !ex) return;
-    if (ex) { $('#bpanel').innerHTML = `<div class="panel fade"><h3>${esc(ex.label)} <span class="small muted">บูธ ${esc(ex.booth)}</span></h3><p class="muted small">${ex.kind === 'moto' ? 'บูธรถจักรยานยนต์' : ex.kind === 'used' ? 'บูธรถยนต์มือสองรับรองคุณภาพ' : ex.type === 'insurance' ? 'บูธประกันภัย' : 'บูธสินเชื่อ/ไฟแนนซ์'}</p></div>`; return; }
+    if (ex) { $('#bpanel').innerHTML = `<div class="panel fade"><h3>${esc(ex.label)} <span class="small muted">บูธ ${esc(ex.booth)}</span></h3><p class="muted small">${ex.kind === 'moto' ? 'บูธรถจักรยานยนต์' : ex.kind === 'used' ? 'บูธรถยนต์มือสองรับรองคุณภาพ' : ex.type === 'insurance' ? 'บูธประกันภัย' : 'บูธสินเชื่อ/ไฟแนนซ์'}</p></div>`; $('#bpanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     $('#bpanel').innerHTML = g.brands.map(bid => { const b = S.brands[bid], ms = S.models.filter(m => m.brandId === bid); return `<div class="panel fade"><h3><a href="#brand-${esc(b.id)}">${esc(b.name)}</a> ${boothChip(b)}</h3>${b.promoSummary ? `<div class="promo">${esc(b.promoSummary)}</div>` : ''}<div class="hscroll" style="margin-top:10px">${ms.map(card).join('') || '<p class="muted">ยังไม่มีข้อมูลรุ่น</p>'}</div></div>`; }).join('');
     $('#bpanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
@@ -235,15 +235,16 @@ export function map() {
 export function deals() {
   const v = view(); const st = { k: 'pct', f: [], band: '' }; let limit = 80;
   const rows = S.models.flatMap(m => m.variants.filter(x => x.discount || x.freeIns || x.financeText || x.promoText).map(x => ({ m, v: x })));
-  v.innerHTML = `<section class="band"><div class="wrap"><h1>โปรโมชันในงาน</h1><p class="muted">${fmt(rows.length)} รุ่นย่อยที่มีโปร · ราคาในงาน = ราคาปกติ − ส่วนลดเงินสดที่แบรนด์ประกาศ ไม่รวมของแถม</p>
-   <div class="pills" style="margin:12px 0 0">${BANDS.map(([k, n]) => `<button class="pill" data-db="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
-   <div class="row" style="margin:10px 0 14px"><div class="pills">${[['cash', 'มีส่วนลดเงินสด'], ['ins', 'ประกันฟรี'], ['fin', 'ดอกเบี้ยพิเศษ'], ['ev', 'รถไฟฟ้าเท่านั้น']].map(([k, n]) => `<button class="pill" data-df="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
+  v.innerHTML = `<section class="band"><div class="wrap"><h1>โปรโมชันในงาน</h1><p class="muted"><span id="dcount">${fmt(rows.length)}</span> รุ่นย่อยที่มีโปร · ราคาในงาน = ราคาปกติ − ส่วนลดเงินสดที่แบรนด์ประกาศ ไม่รวมของแถม</p>
+   <div class="pills" style="margin:12px 0 0;align-items:center"><b class="flabel">งบ</b>${BANDS.map(([k, n]) => `<button class="pill" data-db="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
+   <div class="row" style="margin:10px 0 14px"><div class="pills" style="align-items:center"><b class="flabel">ประเภทโปร</b>${[['cash', 'มีส่วนลดเงินสด'], ['ins', 'ประกันฟรี'], ['fin', 'ดอกเบี้ยพิเศษ'], ['ev', 'รถไฟฟ้าเท่านั้น']].map(([k, n]) => `<button class="pill" data-df="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
    <select id="dsort" style="width:auto"><option value="disc">ส่วนลดมากสุด (บาท)</option><option value="pct">ส่วนลดมากสุด (%)</option><option value="price">ราคาในงานถูกสุด</option></select></div>
    <div class="scroll"><table class="stack-t" id="dt"></table></div><div class="row" style="justify-content:center;margin-top:12px" id="dmore"></div></div></section>`;
   const render = () => {
     const band = BANDS.find(b => b[0] === st.band); let list = rows.filter(({ m, v: x }) => (!band || (vPrice(x) > band[2] && vPrice(x) <= band[3])) && (!st.f.includes('cash') || x.discount) && (!st.f.includes('ins') || x.freeIns) && (!st.f.includes('fin') || x.financeText) && (!st.f.includes('ev') || x.powertrain === 'BEV'));
     const pct = x => x.discount && x.priceList ? x.discount / x.priceList : 0;
     list.sort(st.k === 'disc' ? (a, b) => (b.v.discount || 0) - (a.v.discount || 0) : st.k === 'pct' ? (a, b) => pct(b.v) - pct(a.v) : (a, b) => (vPrice(a.v) ?? 1e12) - (vPrice(b.v) ?? 1e12));
+    $('#dcount').textContent = fmt(list.length);
     $('#dt').innerHTML = `<thead><tr><th>รุ่น</th><th>บูธ</th><th class="n">ราคาปกติ</th><th class="n">ราคาในงาน</th><th class="n">ส่วนลด</th><th>โปร</th></tr></thead><tbody>${list.slice(0, limit).map(({ m, v: x }) => `<tr><td data-l="รุ่น"><a href="#car-${esc(m.id)}"><b>${esc(fullName(m))}</b></a><br><span class="small muted">${esc(x.name)}</span> ${ptChip(x.powertrain)}</td><td data-l="บูธ">${boothChip(brandOf(m))}</td><td class="n" data-l="ราคาปกติ">${fmt(x.priceList)}</td><td class="n" data-l="ราคาในงาน"><b style="color:var(--red-ink)">${fmt(vPrice(x))}</b></td><td class="n" data-l="ส่วนลด">${x.discount ? fmt(x.discount) + `<br><span class="small muted">${(pct(x) * 100).toFixed(1)}%</span>` : '–'}</td><td class="small" data-l="โปร">${esc(x.promoText || '')}${x.freeIns ? ` <b>ประกันฟรี ${x.freeIns} ปี</b>` : ''}</td></tr>`).join('')}</tbody>`;
     $('#dmore').innerHTML = list.length > limit ? `<button class="btn ghost" id="dm">แสดงเพิ่ม (${list.length - limit})</button>` : '';
     $('#dm')?.addEventListener('click', () => { limit += 80; render(); });
@@ -441,7 +442,7 @@ export function mine(h) {
     <div class="bro-list">${top.map((r, i) => { const off = r.x.net && r.x.priceList && r.x.net < r.x.priceList, b = brandOf(r.m); return `<article class="bro-car">
       <a class="ph" href="#car-${esc(r.m.id)}" aria-label="${esc(fullName(r.m))}">${imgTag(r.m)}<span class="rank">${i + 1}</span></a>
       <div><div class="meta"><span class="bn">${esc(b.name)}</span>${boothChip(b)}${ptChip(r.x.powertrain)}</div>
-        <a class="nm" href="#car-${esc(r.m.id)}">${esc(r.m.name)}</a><div class="small muted">รุ่นย่อย ${esc(r.x.name)}</div>
+        <a class="nm" href="#car-${esc(r.m.id)}">${esc(shortName(r.m))}</a><div class="small muted">รุ่นย่อย ${esc(r.x.name)}</div>
         <div class="pr"><span class="${off ? 'now' : 'list'} price">${fmt(r.p)}</span>${off ? `<span class="was price">${fmt(r.x.priceList)}</span>` : ''}<span class="sub">บาท</span></div>
         <div class="sub">ผ่อนประมาณ ${fmt(installment(r.p, o.down, o.loanYears, o.rate))} บาท/เดือน</div>
         <ul class="why">${r.why.slice(0, 4).map(w => `<li>${esc(w)}</li>`).join('')}</ul>
@@ -450,18 +451,18 @@ export function mine(h) {
       ${cmpRow('ราคาในงาน', r => fmt(r.p))}${cmpRow('ผ่อนต่อเดือน (ประมาณ)', r => fmt(installment(r.p, o.down, o.loanYears, o.rate)))}
       ${cmpRow('ค่าพลังงานต่อเดือน', r => r.energyM != null ? fmt(r.energyM) : '–')}
       ${cmpRow('รับประกันตัวรถ', r => r.m.warranty?.vehicleYears ? r.m.warranty.vehicleYears + ' ปี' : '–')}${cmpRow('ประกันชั้น 1 ฟรี', r => r.x.freeIns ? r.x.freeIns + ' ปี' : '–')}${cmpRow('บูธ', r => esc(brandOf(r.m).booth))}
-      </tbody></table></div><button class="btn ghost sm noprint" type="button" id="bcmp" style="margin-top:12px">เทียบแบบละเอียดทุกสเปค</button></div>` : ''}
+      </tbody></table></div><p class="small muted scrollhint noprint">เลื่อนตารางไปทางขวาเพื่อดูคันถัดไป</p><button class="btn ghost sm noprint" type="button" id="bcmp" style="margin-top:12px">เทียบแบบละเอียดทุกสเปค</button></div>` : ''}
     <h2 style="margin-top:28px">เส้นทางเดินไปดูรถเหล่านี้</h2>
     <p class="muted">${tour ? `${tour.order.length} บูธ เดินประมาณ ${fmt(tour.meters)} เมตร ใช้เวลาราว ${mins >= 60 ? Math.floor(mins / 60) + ' ชม. ' + (mins % 60) + ' นาที' : mins + ' นาที'} เริ่มจากทางเข้า Challenger 1` : ''}</p>
     <div id="bmap"></div>
     <ol class="bro-stops">${(tour?.order || []).map(id => { const g = S.mapBooths.find(b => b.id === id); return `<li><b>${esc(g?.label || '')}</b> <span class="muted">บูธ ${esc(g?.booth || '')}</span> — ${top.filter(r => S.boothOf[r.m.brandId] === id).map(r => esc(r.m.name)).join(', ')}</li>`; }).join('')}</ol>
     <div class="row noprint" style="margin-top:22px"><button class="btn" type="button" id="bcopy">คัดลอกไปส่งใน LINE</button><button class="btn ghost" type="button" id="bprint">พิมพ์ / บันทึกเป็น PDF</button><button class="btn ghost" type="button" id="ball">ดูทั้งหมด ${fmt(all.length)} รุ่นที่เข้าเงื่อนไข</button></div>
-    <p class="small muted" style="margin-top:14px">ผู้ช่วยนี้เป็นระบบจัดอันดับอัตโนมัติ: ใช้ข้อมูลรถทุกรุ่นในงานที่ AI รวบรวมและตรวจทานจากเว็บทางการ แล้วให้คะแนนตามคำตอบของคุณ ส่วนลด ของแถม และการรับประกัน ไม่มีค่ายใดจ่ายเงินเพื่อให้ติดอันดับ โปรเปลี่ยนได้ทุกวัน ยืนยันกับเซลส์ที่บูธอีกครั้ง</p>
+    <p class="small muted" style="margin-top:14px">ผู้ช่วย AI ของ ExpoHop จัดอันดับอัตโนมัติด้วยสูตรให้คะแนน: ใช้ข้อมูลรถทุกรุ่นในงานที่ AI รวบรวมและตรวจทานจากเว็บทางการ แล้วให้คะแนนตามคำตอบของคุณ ส่วนลด ของแถม และการรับประกัน ไม่มีค่ายใดจ่ายเงินเพื่อให้ติดอันดับ โปรเปลี่ยนได้ทุกวัน ยืนยันกับเซลส์ที่บูธอีกครั้ง</p>
   </div></section>`;
   const map = mountMap($('#bmap'), { route: tour, stops, startGate: 'E2', height: Math.round(Math.min(440, Math.max(300, $('#bmap').clientWidth / 2.9))), onPick: id => S.brands[id] && (location.hash = 'brand-' + id) });
   $('#bcmp')?.addEventListener('click', () => { S.cmp = t3.map(r => ({ m: r.m.id, v: r.m.variants.indexOf(r.x) })); saveCmp(); location.hash = 'compare'; });
   $('#bprint').addEventListener('click', () => window.print());
-  $('#ball').addEventListener('click', () => { S.f = { ...F0, band: B ? band : '', pts: { ice: ['น้ำมัน'], hy: ['ไฮบริด', 'ปลั๊กอินไฮบริด'], ev: ['ไฟฟ้า'] }[pt] || [], body: U ? U.b.filter(k => S.models.some(m => m.bodyType === k)) : [], seats: U?.seats === 7 ? 7 : 0 }; S.fLimit = 48; location.hash = 'cars'; });
+  $('#ball').addEventListener('click', () => { S.f = { ...F0, ids: all.map(r => r.m.id) }; S.fLimit = 48; location.hash = 'cars'; });
   $('#bcopy').addEventListener('click', async () => {
     const txt = `รถที่เหมาะกับฉันที่ Motor Expo 2026${tags.length ? ' (' + tags.join(' · ') + ')' : ''}\n` + top.map((r, i) => `${i + 1}. ${fullName(r.m)} ${fmt(r.p)} บาท · บูธ ${brandOf(r.m).booth}`).join('\n') + `\nดูรายละเอียด: ${location.href}`;
     try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว วางใน LINE ได้เลย'); } catch { toast('คัดลอกไม่ได้บนอุปกรณ์นี้'); }

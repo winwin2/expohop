@@ -1,10 +1,14 @@
 // ExpoHop — router, home, car list, car page, search, lightbox.
 import { $, $$, esc, fmt, short, toast, safeUrl, BODY, ADAS, ptChip, boothChip, insuranceEstimate, compulsory, roadTax, installment, tco, TCO_LABEL } from './util.js';
-import { trackVisit, PICK, fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
+import { matchQ, pickCount, trackVisit, PICK, fullName, S, F0, BANDS, loadData, brandOf, vPrice, defaultVariant, hasPrice, card, imgTag, placeholder, bindCardActions, mountMap, SPEC_ROWS, specText, saveOpts, warrantyHTML } from './core.js';
 import * as more from './more.js';
 
 const view = $('#view');
-let cleanup = null, lastHash = null, navType = 'push';
+let cleanup = null, lastHash = null, navType = 'push', navCount = 0;
+const ovPush = () => { try { history.pushState({ ov: 1 }, ''); } catch { } };
+const ovPop = () => { if (history.state?.ov) history.back(); };
+const closeOverlays = () => { $$('.sheet').forEach(s => s.hidden = true); document.getElementById('flt')?.classList.remove('open'); };
+addEventListener('popstate', closeOverlays);
 const scrollPos = {};
 window.navigation?.addEventListener('navigate', e => { navType = e.navigationType; });
 
@@ -26,12 +30,13 @@ window.navigation?.addEventListener('navigate', e => { navType = e.navigationTyp
 
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
-  if (lastHash != null) scrollPos[lastHash] = scrollY;
+  if (lastHash != null) { scrollPos[lastHash] = scrollY; navCount++; }
+  closeOverlays();
   try { cleanup?.(); } catch { } cleanup = null;
   document.body.classList.toggle('on-hero', h === 'home');
   const nav = /^(car|brand)-/.test(h) || h === 'brands' ? 'cars' : h === 'quiz' || h === 'info' || h.startsWith('mine') ? 'home' : h;
   $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  const R = { home, cars, plan: more.plan, map: more.map, compare: more.compare, deals: more.deals, brands: more.brands, quiz: more.quiz, info: more.info, stats: more.stats };
+  const R = { home, cars, plan: more.plan, map: more.map, compare: more.compare, deals: more.deals, brands: more.brands, quiz: home, info: more.info, stats: more.stats };
   let out;
   try {
     if (h.startsWith('car-') && S.byId[h.slice(4)]) out = detail(S.byId[h.slice(4)]);
@@ -71,7 +76,7 @@ function home() {
     ['compare', 'compare', 'เทียบรถ', 'เลือกได้สูงสุด 4 คัน เทียบราคา สเปค และค่าใช้จ่าย'],
     ['plan', 'plan', 'วางแผนเดินงาน', 'ใส่งบ แล้วรับลำดับบูธที่ควรไปพร้อมแผนที่'],
     ['map', 'map', 'แผนที่บูธ', 'ดูว่าแต่ละแบรนด์อยู่ตรงไหนของฮอลล์'],
-    ['quiz', 'quiz', 'ตอบละเอียด 5 ข้อ', 'ให้ระบบถามลึกขึ้นเรื่องการใช้งานและการชาร์จ']
+    ['cars', 'brands', 'เลือกตามแบรนด์', 'ดูรถและโปรของแต่ละค่าย พร้อมเลขบูธ']
   ];
   view.innerHTML = `
   <section class="hero">
@@ -102,8 +107,9 @@ function home() {
   const ans = {}; let step = 0;
   const drawPick = () => {
     const s = PICK[step];
+    for (let i = step; i < PICK.length; i++) delete ans[PICK[i].k];
     $('#pick').innerHTML = `<div class="pick-top"><span class="pick-n">ข้อ ${step + 1} จาก ${PICK.length}</span><div class="pick-steps">${PICK.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>${step ? '<button class="pick-back" type="button" id="pkb">‹ ย้อนกลับ</button>' : ''}</div>
-      <p class="pick-q">${s.q}</p><div class="pick-opts n${s.o.length}">${s.o.map(([k, t, d]) => `<button class="popt" type="button" data-k="${k}"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</button>`).join('')}</div>`;
+      <p class="pick-q">${s.q}</p><div class="pick-opts n${s.o.length}">${s.o.map(([k, t, d]) => { const n = pickCount({ ...ans, [s.k]: k }); return `<button class="popt" type="button" data-k="${k}"${n ? '' : ' disabled'}><b>${t}</b><span>${n ? (d ? d + ' · ' : '') + n + ' รุ่น' : 'ไม่มีรุ่นที่ตรงในงาน'}</span></button>`; }).join('')}</div>`;
     $('#pkb')?.addEventListener('click', () => { step--; drawPick(); });
     $$('.popt', view).forEach(b => b.addEventListener('click', () => { ans[s.k] = b.dataset.k; if (++step < PICK.length) drawPick(); else location.hash = `mine-${ans.pt}-${ans.band}-${ans.use}`; }));
   };
@@ -152,8 +158,8 @@ function cars() {
   const apply = () => {
     const band = BANDS.find(b => b[0] === f.band), q = f.q.trim().toLowerCase(), pts = f.pts.flatMap(n => G[n] || []);
     const list = S.models.filter(m => {
-      const b = brandOf(m);
-      if (q && !(`${b.name} ${b.nameTh || ''} ${m.name} ${m.nameTh || ''} ${m.segment || ''} ${BODY[m.bodyType] || ''}`.toLowerCase().includes(q))) return false;
+      if (f.ids && !f.ids.includes(m.id)) return false;
+      if (q && !matchQ(m, q)) return false;
       if (f.brand && m.brandId !== f.brand) return false;
       if (f.body.length && !f.body.includes(m.bodyType)) return false;
       if (pts.length && !m.pts.some(p => pts.includes(p))) return false;
@@ -173,6 +179,7 @@ function cars() {
     if (f.seats) chips.push(['seats', f.seats + ' ที่นั่งขึ้นไป']);
     if (f.promo) chips.push(['promo', 'มีส่วนลดในงาน']);
     if (q) chips.push(['q', `"${f.q}"`]);
+    if (f.ids) chips.push(['ids', 'รายการจากโบรชัวร์ของคุณ']);
     $('#active').innerHTML = chips.length ? chips.map(([k, t]) => `<button class="fchip" type="button" data-clear="${esc(k)}" aria-label="เอาตัวกรอง ${esc(t)} ออก">${esc(t)} <span aria-hidden="true">×</span></button>`).join('') + (chips.length > 1 ? '<button class="fchip all" type="button" data-clear="all">ล้างทั้งหมด</button>' : '') : '<span class="muted small">ใช้ตัวกรองเพื่อเลือกงบ ประเภทรถ และพลังงาน แตะรูปรถเพื่อดูรายละเอียด</span>';
     $('#res').innerHTML = list.length ? list.slice(0, S.fLimit).map(x => card(x, band ? [band[2], band[3]] : null)).join('') : `<p class="empty">ไม่มีรุ่นที่ตรงกับตัวกรอง ลองเอาตัวกรองบางอันออก</p>`;
     $('#more').innerHTML = list.length > S.fLimit ? `<button class="btn ghost" id="mbtn" type="button">แสดงเพิ่มอีก ${Math.min(48, list.length - S.fLimit)} รุ่น (เหลือ ${list.length - S.fLimit})</button>` : '';
@@ -189,7 +196,7 @@ function cars() {
     else if (d.fs != null) f.seats = +d.fs;
     else if (d.promo) f.promo = !f.promo;
     else if (t.id === 'freset') Object.assign(f, { ...F0, sort: f.sort });
-    else if (t.id === 'fdone') { flt.classList.remove('open'); return; }
+    else if (t.id === 'fdone') { flt.classList.remove('open'); ovPop(); return; }
     else return;
     changed();
   });
@@ -204,7 +211,7 @@ function cars() {
   let qt; $('#fq').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; S.fLimit = 48; apply(); }, 200); });
   $('#fbr').addEventListener('change', e => { f.brand = e.target.value; changed(); });
   $('#fsort').addEventListener('change', e => { f.sort = e.target.value; apply(); });
-  $('#fopen').addEventListener('click', () => flt.classList.add('open'));
+  $('#fopen').addEventListener('click', () => { ovPush(); flt.classList.add('open'); });
   apply();
 }
 
@@ -214,15 +221,18 @@ function detail(m) {
   const sim = S.models.filter(x => x !== m && x.bodyType === m.bodyType && x.netMin && m.netMin && Math.abs(x.netMin - m.netMin) / m.netMin < 0.2).sort((a, c) => Math.abs(a.netMin - m.netMin) - Math.abs(c.netMin - m.netMin)).slice(0, 8);
   const status = { 'pre-sale': 'เปิดรับจอง', 'coming-soon': 'เร็ว ๆ นี้', concept: 'รถต้นแบบ' }[m.status];
   const srcs = [...new Set(m.variants.flatMap(v => [v.priceSource, v.promoSource]).filter(Boolean))];
+  const lv = hasV ? m.variants[vi] : null, lp = lv ? vPrice(lv) : null, loff = lv && lv.net && lv.priceList && lv.net < lv.priceList;
+  const lead = lp ? `<p class="lead-price">${m.variants.length > 1 ? 'เริ่มต้น ' : ''}<b class="num">${fmt(lp)}</b> บาท${loff ? ` <span class="was num">${fmt(lv.priceList)}</span> ลด ${fmt(lv.priceList - lv.net)}` : ''} · ผ่อนประมาณ ${fmt(installment(lp, o.down, o.loanYears, o.rate))} บาท/เดือน</p>` : '';
   view.innerHTML = `<section class="band"><div class="wrap fade">
     <a class="back" href="#cars" id="bk">‹ กลับ</a>
     <div class="dhead">${b.logo ? `<img src="${esc(b.logo)}" alt="" style="height:30px;width:auto">` : ''}<a href="#brand-${esc(b.id)}"><b>${esc(b.name)}</b></a>${boothChip(b)}${status ? `<span class="chip">${status}</span>` : ''}${m.newAtShow ? '<span class="chip on">เปิดตัวในงาน</span>' : m.atShow ? '<span class="chip">จัดแสดงในงาน</span>' : ''}${m.origin ? `<span class="chip">${esc(m.origin)}</span>` : ''}</div>
     <h1>${esc(m.name)}${m.nameTh ? ` <span class="muted" style="font-size:.5em;font-weight:500">${esc(m.nameTh)}</span>` : ''}</h1>
+    ${lead}
     <div class="row" style="margin-bottom:16px"><button class="btn ghost sm" type="button" data-fav="${esc(m.id)}" aria-pressed="${S.fav.has(m.id)}">♡ บันทึกไว้ดูในงาน</button>${hasV ? `<button class="btn ghost sm" type="button" data-cmp="${esc(m.id)}" aria-pressed="${S.cmp.some(c => c.m === m.id)}">+ เพิ่มเข้าเทียบ</button>` : ''}<a class="btn sm" href="#map" data-booth="${esc(b.id)}">ดูตำแหน่งบูธ ${esc(b.booth)}</a></div>
     ${m.images.length ? `<div class="gal" id="gal">${m.images.map((im, i) => `<button type="button" data-i="${i}" aria-label="ขยายภาพ ${i + 1}">${imgTag(m, i, true)}</button>`).join('')}</div>${m.images.length > 1 ? `<div class="galnav"><span class="small muted" style="margin-right:auto">${m.images.length} ภาพ · แตะภาพเพื่อขยาย</span><button class="btn ghost sm" type="button" id="gp" aria-label="ภาพก่อนหน้า">‹</button><button class="btn ghost sm" type="button" id="gn" aria-label="ภาพถัดไป">›</button></div>` : ''}` : `<div class="panel noimg">${placeholder(m)}<span class="muted small">ยังไม่มีภาพของรุ่นนี้</span></div>`}
     <div class="two car" style="margin-top:20px">
       <div>
-        ${hasV ? `<div class="panel" id="pv"><h3>เลือกรุ่นย่อย <span class="small muted">${m.variants.length} รุ่นย่อย</span></h3><div class="scroll"><table class="stack-t" id="vt"></table></div></div>`
+        ${hasV ? `<div class="panel" id="pv"><h3>${m.variants.length > 1 ? 'เลือกรุ่นย่อย' : 'รุ่นย่อยและราคา'} <span class="small muted">${m.variants.length} รุ่นย่อย</span></h3><div class="scroll"><table class="stack-t" id="vt"></table></div></div>`
       : `<div class="panel" id="pv"><h3>ราคาและรุ่นย่อย</h3><p class="muted" style="margin:0">${m.status === 'concept' ? 'รถต้นแบบสำหรับจัดแสดง ยังไม่มีราคาจำหน่าย' : 'ผู้ผลิตยังไม่ประกาศรุ่นย่อยและราคาในไทย สอบถามที่บูธได้โดยตรง'}</p></div>`}
         ${m.highlights.length ? `<div class="panel hl"><h3>จุดเด่น</h3><ul>${m.highlights.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
         ${hasV ? `<div class="panel specp"><h3>สเปค <span class="small muted" id="specv"></span></h3><div class="scroll"><table id="spec"></table></div></div>` : ''}
@@ -239,7 +249,7 @@ function detail(m) {
       ${m.images.map((im, i) => `<li>ภาพ ${i + 1}: ${esc(im.cr || '')} ${im.src ? `<a href="${esc(safeUrl(im.src))}" target="_blank" rel="noopener">ที่มา</a>` : ''}</li>`).join('')}</ul>
       ${b.notes ? `<p class="small muted">หมายเหตุผู้รวบรวม: ${esc(b.notes)}</p>` : ''}</details>
   </div></section>`;
-  $('#bk').addEventListener('click', e => { if (lastHash && history.length > 1) { e.preventDefault(); history.back(); } });
+  $('#bk').addEventListener('click', e => { if (navCount > 0) { e.preventDefault(); history.back(); } });
   const gal = $('#gal');
   if (gal) {
     gal.addEventListener('click', e => { const t = e.target.closest('[data-i]'); if (t) lightbox(m, +t.dataset.i); });
@@ -287,7 +297,7 @@ function detail(m) {
       calcUpd(); costs();
     };
     $$('#calc input').forEach(i => i.addEventListener('input', () => { o[i.dataset.k] = +i.value; saveOpts(); calcUpd(); costs(); }));
-    $('#vt').addEventListener('click', e => { const r = e.target.closest('[data-v]'); if (r && +r.dataset.v !== vi) { vi = +r.dataset.v; renderV(); } });
+    $('#vt').addEventListener('click', e => { const r = e.target.closest('[data-v]'); if (r && +r.dataset.v !== vi) { vi = +r.dataset.v; renderV(); if (innerWidth < 861) { toast('เลือกรุ่น ' + m.variants[vi].name + ' แล้ว'); $('#pricep').scrollIntoView({ behavior: 'smooth', block: 'start' }); } } });
     renderV();
   }
   const mini = mountMap($('#mini'), { highlight: new Set([S.boothOf[b.id]]), height: 240, onPick: id => S.brands[id] && (location.hash = 'brand-' + id) });
@@ -302,23 +312,23 @@ function bindGlobal() {
   const close = () => { sh.hidden = true; };
   const render = t => {
     t = t.trim().toLowerCase();
-    const list = (t ? S.models.filter(m => `${brandOf(m).name} ${brandOf(m).nameTh || ''} ${m.name} ${m.nameTh || ''} ${BODY[m.bodyType] || ''} ${m.segment || ''}`.toLowerCase().includes(t)) : S.models.filter(m => m.maxDisc && m.images.length).sort((a, b) => b.maxDisc - a.maxDisc).slice(0, 8)).slice(0, 30);
+    const list = (t ? S.models.filter(m => matchQ(m, t)) : S.models.filter(m => m.maxDisc && m.images.length).sort((a, b) => b.maxDisc - a.maxDisc).slice(0, 8)).slice(0, 30);
     res.innerHTML = (t ? '' : '<p class="small muted">ตัวอย่าง: รุ่นที่มีส่วนลดในงาน</p>') + (list.map(m => `<a href="#car-${esc(m.id)}">${m.images[0] ? `<img src="${esc(m.images[0].t)}" alt="" loading="lazy">` : `<span style="width:76px;flex:none">${placeholder(m)}</span>`}<span><b>${esc(fullName(m))}</b><br><span class="small muted">${m.netMin ? 'เริ่ม ' + fmt(m.netMin) + ' บาท' : 'ยังไม่ประกาศราคา'} · บูธ ${esc(brandOf(m).booth)}</span></span></a>`).join('') || '<p class="empty">ไม่พบรุ่นที่ค้นหา ลองพิมพ์ชื่อแบรนด์หรือประเภทรถ</p>');
   };
-  $('#openSearch').addEventListener('click', () => { sh.hidden = false; q.value = ''; render(''); setTimeout(() => q.focus(), 30); });
+  $('#openSearch').addEventListener('click', () => { ovPush(); sh.hidden = false; q.value = ''; render(''); setTimeout(() => q.focus(), 30); });
   q.addEventListener('input', () => render(q.value));
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = res.querySelector('a'); if (a) { location.hash = a.getAttribute('href').slice(1); close(); } } });
   res.addEventListener('click', e => { if (e.target.closest('a')) close(); });
-  document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('sheet')) e.target.closest('.sheet').hidden = true; });
+  document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('sheet')) { e.target.closest('.sheet').hidden = true; ovPop(); } });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') $$('.sheet').forEach(s => s.hidden = true);
+    if (e.key === 'Escape' && $$('.sheet').some(s => !s.hidden)) { closeOverlays(); ovPop(); }
     if (!$('#lightbox').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) $(e.key === 'ArrowLeft' ? '#lbPrev' : '#lbNext').click();
   });
   $$('[data-nav="cars"]').forEach(a => a.addEventListener('click', () => { if (location.hash === '#cars') return; }));
 }
 let lb = { m: null, i: 0 };
 function lightbox(m, i) {
-  lb = { m, i }; $('#lightbox').hidden = false; showLb();
+  lb = { m, i }; ovPush(); $('#lightbox').hidden = false; showLb();
   $('#lbPrev').onclick = () => { lb.i = (lb.i - 1 + m.images.length) % m.images.length; showLb(); };
   $('#lbNext').onclick = () => { lb.i = (lb.i + 1) % m.images.length; showLb(); };
   $('.lb-nav').style.display = m.images.length > 1 ? '' : 'none';
