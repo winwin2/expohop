@@ -219,7 +219,7 @@ export function warrantyHTML(w) {
 
 // ---------- anonymous visit counters (no cookies, no personal data; production hosts only) ----------
 const CNT = 'https://abacus.jasoncameron.dev', NS = 'expohop';
-const LIVE = /(^|.)github.io$|(^|.)expohop.com$/.test(location.hostname);
+const LIVE = /(^|.)github.io$|(^|.)expohop.com$|(^|.)vercel.app$/.test(location.hostname);
 export const dayKey = (d = new Date()) => 'd' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
 export function track(key) { if (LIVE) fetch(CNT + '/hit/' + NS + '/' + key).catch(() => { }); }
 export async function count(key) { try { const j = await (await fetch(CNT + '/get/' + NS + '/' + key)).json(); return j.value || 0; } catch { return 0; } }
